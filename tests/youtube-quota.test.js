@@ -74,6 +74,61 @@ test('successful trim and rendering errors do not trigger a full download', asyn
   assert.equal(downloads,0);
 });
 
+test('unavailable trim provider falls back to one downloaded source without changing timestamps', async () => {
+  let downloads = 0;
+  const session = createYouTubeClipSession({
+    sourceUrl, sourceDir: os.tmpdir(), cleanup() {},
+    download: async options => { downloads++; return options.targetPath; },
+    generate: async options => {
+      if (!options.inputPath) throw Object.assign(new Error('No API key'), { code: 'YOUTUBE_SOURCE_UNAVAILABLE' });
+      return { start: options.startTime, inputPath: options.inputPath };
+    },
+  });
+  try {
+    assert.equal((await session.generate({ startTime: 21 })).start, 21);
+    assert.equal((await session.generate({ startTime: 42 })).start, 42);
+    assert.equal(downloads, 1);
+  } finally { session.dispose(); }
+});
+
+test('creator generation caps long uploads at three clips and can use duration without a transcript', async () => {
+  for (const missingTranscript of [false, true]) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'creator-generation-'));
+    const workspace = { sourceDir: path.join(dir, 'source'), clipsDir: path.join(dir, 'clips'), tempDir: path.join(dir, 'tmp') };
+    const realRequire = createRequire(path.join(root, 'server/services/smartGenerationService.js'));
+    const h = loadService('smartGenerationService', {
+      setTimeout: callback => setTimeout(callback, 0),
+      require: name => {
+        if (name === '../utils/paths') return { ...realRequire(name), exportsDir: path.join(dir, 'exports'), getJobWorkspace: () => workspace };
+        if (name === './smartClipRanker') return {
+          getDynamicClipQuota: () => 30,
+          findSmartClipMoments: () => missingTranscript ? [] : Array.from({ length: 20 }, (_, i) => ({ startSec: i * 60, endSec: i * 60 + 30, score: 90 })),
+        };
+        if (name === './youtubeClipSession') return { createYouTubeClipSession: () => ({
+          dispose() {},
+          generate: async options => {
+            const fileName = `clip-${options.startTime.replace(/:/g, '-')}.mp4`;
+            const outputPath = path.join(workspace.clipsDir, fileName);
+            fs.writeFileSync(outputPath, 'fixture');
+            return { fileName, outputPath };
+          },
+        }) };
+        return realRequire(name);
+      },
+    });
+    vm.runInContext('getYouTubeSmartTranscript = async () => [];', h);
+    try {
+      const result = await h.module.exports.runSmartGeneration({ generationJobId: 'creator', payload: {
+        sourceType: 'youtube', sourceUrl, maxClips: 3, videoDurationSec: 3600,
+        metadata: { creatorVideoId: 'upload', duration: 3600 },
+      } });
+      assert.equal(result.success, true);
+      assert.equal(result.clips.length, 3);
+      if (missingTranscript) assert.ok(result.suggestions.every(s => s.reason === 'time-based fallback'));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  }
+});
+
 test('failed fallback is not retried for every moment and partial source is cleaned', async () => {
   let downloads=0, attempts=0, cleaned=0;
   const session=createYouTubeClipSession({sourceUrl,sourceDir:'/tmp/quota-job',

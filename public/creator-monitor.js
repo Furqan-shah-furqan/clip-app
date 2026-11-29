@@ -51,7 +51,7 @@
   };
   const jobLabel = video => {
     const state = video.generationJob?.status || video.status;
-    return ({ QUEUED: "Queued", QUEUEING: "Queueing", TRANSCRIBING: "Finding moments", ANALYZING: "Finding moments", SELECTING_MOMENTS: "Selecting clips", DOWNLOADING: "Downloading", RENDERING: "Rendering clips", FINALIZING: "Finishing clips", AWAITING_UPLOAD: "Preparing clips", COMPLETED: "Clips ready", FAILED: "Generation failed", CANCELLED: "Cancelled" })[state] || "Queued";
+    return ({ QUEUED: "Queued", QUEUEING: "Waiting for queue", TRANSCRIBING: "Finding moments", ANALYZING: "Finding moments", SELECTING_MOMENTS: "Selecting clips", DOWNLOADING: "Downloading", RENDERING: "Rendering clips", FINALIZING: "Finishing clips", AWAITING_UPLOAD: "Source upload needed", COMPLETED: "Clips ready", FAILED: "Generation failed", CANCELLED: "Cancelled" })[state] || "Queued";
   };
   const renderUpload = video => {
     const row = make("div", "creator-upload");
@@ -75,6 +75,8 @@
       right.append(retry);
     }
     row.append(left, right);
+    const message = video.generationJob?.errorMessage || video.errorMessage || (state === "AWAITING_UPLOAD" ? video.generationJob?.stage : "");
+    if (message) row.append(make("p", "creator-channel-error", message));
     const clips = video.generationJob?.clips || [];
     if (clips.length) {
       const output = make("div", "creator-generated-clips");

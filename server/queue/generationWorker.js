@@ -226,6 +226,9 @@ const generationWorker = new Worker(
         return result;
       }
 
+      if (dbJob.requestJson?.metadata?.creatorVideoId && !result.clips?.length) {
+        throw new Error(result.message || "No clips could be generated from this creator upload.");
+      }
       // 5. Success: persist results to database
       console.log(
         `[GenerationWorker][${generationJobId}] Generated ${result.clips?.length || 0} clips successfully.`

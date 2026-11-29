@@ -392,14 +392,22 @@ async function smartGenerateClip({
   // If source is a YouTube video, download ONLY the trimmed snippet via RapidAPI trim parameters
   if (isYouTube) {
     console.log(`[smartClipService] Downloading trimmed segment for YouTube source: ${rawSource}`);
-    const downloadedSnippet = await downloadTrimmedClipViaRapidApi({
-      sourceUrl: rawSource,
-      clip,
-      startTime,
-      endTime,
-      destinationDir: targetDir,
-      jobId,
-    });
+    let downloadedSnippet;
+    try {
+      downloadedSnippet = await downloadTrimmedClipViaRapidApi({
+        sourceUrl: rawSource,
+        clip,
+        startTime,
+        endTime,
+        destinationDir: targetDir,
+        jobId,
+      });
+    } catch (error) {
+      if (error.code !== "FAST_DOWNLOAD_LIMIT" && error.message !== "Job cancelled by user") {
+        error.code = "YOUTUBE_SOURCE_UNAVAILABLE";
+      }
+      throw error;
+    }
 
     effectiveInputPath = downloadedSnippet;
     isTempSnippet = true;

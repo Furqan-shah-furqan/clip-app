@@ -21,7 +21,7 @@ function createYouTubeClipSession({ sourceUrl, sourceDir, isCancelled = () => fa
       if (!limited) {
         try { return await generate(options); }
         catch (err) {
-          if (err.code !== "FAST_DOWNLOAD_LIMIT") throw err;
+          if (!["FAST_DOWNLOAD_LIMIT", "YOUTUBE_SOURCE_UNAVAILABLE"].includes(err.code)) throw err;
           limited = true;
         }
       }
