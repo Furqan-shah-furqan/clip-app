@@ -104,3 +104,24 @@ body.home-page .cf-back-control { display:none; }
 #phoneFacecamDragLayer [data-facecam-move] { position:absolute; pointer-events:auto; cursor:move; touch-action:none; border-radius:15px; }
 #phoneFacecamDragLayer [data-facecam-move]:hover { outline:2px solid #a855f7; }
 #phoneFacecamDragLayer [hidden],#clipEditorDialog .editor-youtube-inset[hidden] { display:none !important; }
+
+/* Home workspace height is shared 40/60 between source setup and clip results. */
+body.home-page .home-content-scroll { padding:0 !important; overflow:hidden; }
+body.home-page #viewGenerate.is-active { display:grid !important; grid-template-rows:minmax(0,2fr) minmax(0,3fr); gap:10px; height:100%; flex:1; min-height:0; }
+body.home-page #viewGenerate .hero-reference { height:100%; min-height:0; padding:0; margin:0; }
+body.home-page #viewGenerate #heroInputCard { height:100%; min-height:0; }
+body.home-page #viewGenerate :is(.clip-card-wrap,.hero-showcase,.hero-media-card) { height:100%; min-height:0; border-radius:35px !important; }
+body.home-page .created-clips-strip { height:100%; min-height:0; margin:0 !important; padding:0 !important; }
+body.home-page #expectedOutputCard { position:relative; height:100% !important; min-height:0; margin:0 !important; padding-top:60px !important; box-sizing:border-box; overflow:hidden; }
+body.home-page #expectedOutputCard .created-clips-strip-head { position:absolute; top:10px; left:10px; width:300px; max-width:calc(100% - 20px); margin:0 !important; padding:0; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+body.home-page #expectedOutputCard .created-clips-strip-head h3 { font-size:18px; white-space:nowrap; }
+body.home-page #expectedOutputCard .created-clips-actions { display:flex; gap:6px; }
+body.home-page #expectedOutputCard :is(.clip-card,.smart-clip-card,.smart-clip-media) { border:0 !important; outline:0 !important; box-shadow:none !important; }
+/* The conic animation is masked by the existing progress strokes, not an outer ring. */
+.hero-reference .clip-card-ring::before { content:none; }
+.hero-reference .clip-card-ring #clipCardProgressMask .clip-card-seg { stroke:white; }
+.clip-card-progress-colors { width:140px; height:140px; background:conic-gradient(#1c191c,#402fb5 5%,#1c191c 14%,#1c191c 50%,#cf30aa 60%,#1c191c 64%); filter:brightness(1.3); }
+.hero-reference[data-loading="true"] .clip-card-progress-colors { animation:cf-ring-turn 4s linear infinite; }
+#clipEditorDialog #dualViewEnabled { width:20px !important; height:20px !important; min-width:20px; min-height:20px; flex-basis:20px; }
+#clipEditorDialog #dualViewEnabled:checked::after { left:4px; top:1px; width:5px; height:10px; border-width:0 2px 2px 0; }
+@media(prefers-reduced-motion:reduce) { .hero-reference .clip-card-progress-colors { animation:none !important; } }
