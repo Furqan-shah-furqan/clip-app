@@ -51,6 +51,10 @@
   };
   const jobLabel = video => {
     const state = video.generationJob?.status || video.status;
+    if (video.isLiveCapture && !["COMPLETED", "FAILED", "CANCELLED"].includes(state)) {
+      if (video.generationJob?.stage?.startsWith("Recording a ")) return "Recording live section";
+      if (video.generationJob?.stage?.startsWith("Connecting to the creator")) return "Connecting to live";
+    }
     return ({ QUEUED: "Queued", QUEUEING: "Waiting for queue", TRANSCRIBING: "Finding moments", ANALYZING: "Finding moments", SELECTING_MOMENTS: "Selecting clips", DOWNLOADING: "Downloading", RENDERING: "Rendering clips", FINALIZING: "Finishing clips", AWAITING_UPLOAD: "Source upload needed", COMPLETED: "Clips ready", FAILED: "Generation failed", CANCELLED: "Cancelled" })[state] || "Queued";
   };
   const renderUpload = video => {
@@ -60,13 +64,13 @@
     link.href = escapeUrl(video.videoUrl);
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    left.append(link, make("p", "creator-upload-meta", `Uploaded ${dateLabel(video.publishedAt)}`));
+    left.append(link, make("p", "creator-upload-meta", `${video.isLiveCapture ? "Live section" : "Uploaded"} ${dateLabel(video.publishedAt)}`));
     const right = make("div");
     const state = video.generationJob?.status || video.status;
     const stateLabel = make("span", "creator-upload-status", jobLabel(video));
     stateLabel.dataset.status = state;
     right.append(stateLabel);
-    if (state === "FAILED") {
+    if (state === "FAILED" && !video.isLiveCapture) {
       const retry = make("button", "creator-action", "Retry clips");
       retry.type = "button";
       retry.dataset.action = "retry-video";
@@ -143,10 +147,23 @@
     head.append(avatar, title, actions);
     card.append(head);
 
+    const liveControls = make("div", "creator-live-controls");
+    const liveToggle = make("button", "creator-action", channel.liveClippingEnabled ? "Live clips: on" : "Live clips: off");
+    liveToggle.type = "button";
+    liveToggle.dataset.action = "toggle-live";
+    liveToggle.dataset.channelId = channel.id;
+    liveToggle.dataset.active = String(Boolean(channel.liveClippingEnabled));
+    liveToggle.setAttribute("aria-pressed", String(Boolean(channel.liveClippingEnabled)));
+    const liveText = !channel.active ? "Monitoring paused" : !channel.liveClippingEnabled ? "Live clipping disabled"
+      : ({ LIVE: "Live now · sampling short sections", UPCOMING: "Scheduled · waiting to start", ENDED: "Stream ended", ERROR: "Live check needs attention" })[channel.liveStatus] || "Waiting for a live stream";
+    liveControls.append(liveToggle, make("span", "creator-upload-meta", liveText));
+    card.append(liveControls);
+    if (channel.liveError && channel.liveClippingEnabled) card.append(make("p", "creator-channel-error", channel.liveError));
+
     if (channel.lastError) card.append(make("p", "creator-channel-error", channel.lastError));
     const activity = make("div", "creator-upload-list");
     const uploadsHeading = make("h3", "creator-upload-heading");
-    uploadsHeading.append(make("span", "", "Recent new uploads"));
+    uploadsHeading.append(make("span", "", channel.liveClippingEnabled ? "Recent activity" : "Recent new uploads"));
     const uploadCount = make("span", "creator-upload-count", String(channel.videos.length));
     uploadCount.setAttribute("aria-label", `${channel.videos.length} recent uploads`);
     uploadsHeading.append(uploadCount);
@@ -197,7 +214,7 @@
     status.classList.remove("is-error");
     status.textContent = "Resolving the YouTube channel and enabling upload notifications…";
     try {
-      const data = await request("/api/creators", { method: "POST", body: JSON.stringify({ url: input.value }) });
+      const data = await request("/api/creators", { method: "POST", body: JSON.stringify({ url: input.value, liveClippingEnabled: document.getElementById("creatorLiveEnabled").checked }) });
       input.value = "";
       status.textContent = data.message || "Creator added.";
       await load();
@@ -215,6 +232,7 @@
     status.classList.remove("is-error");
     try {
       if (action === "toggle") await request(`/api/creators/${encodeURIComponent(channelId)}`, { method: "PATCH", body: JSON.stringify({ active: active !== "true" }) });
+      if (action === "toggle-live") await request(`/api/creators/${encodeURIComponent(channelId)}/live`, { method: "PATCH", body: JSON.stringify({ enabled: active !== "true" }) });
       if (action === "retry-connection") await request(`/api/creators/${encodeURIComponent(channelId)}/retry-connection`, { method: "POST", body: "{}" });
       if (action === "remove") {
         if (!window.confirm("Remove this creator and stop monitoring new uploads?")) { button.disabled = false; return; }

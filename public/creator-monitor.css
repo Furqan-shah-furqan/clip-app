@@ -140,5 +140,8 @@ html:not(.theme-dark) .creator-brand-mark { background: #20211f; color: #fff; }
 .creator-upload-list::-webkit-scrollbar { display:none; }
 .creator-pagination { display:flex; align-items:center; justify-content:flex-end; gap:12px; padding-top:8px; font-size:12px; }
 .creator-pagination button { padding:7px 12px; min-height:35px; }
+.creator-live-option { display:flex; align-items:center; gap:8px; margin-top:12px; color:var(--customer-text); font-size:12px; }
+.creator-live-option input { width:18px; height:18px; accent-color:#ad8f36; flex-shrink:0; }
+.creator-live-controls { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:0 16px 10px; }
 @media(min-width:900px) { .creator-main { grid-template-rows:minmax(0,1fr); } }
 @media(max-width:899px) { .creator-main { display:flex !important; flex-direction:column; gap:12px; width:100%; } .creator-add-card { padding:12px; } .creator-list-section { flex:1; margin:0; } .creator-form-note { display:none; } }

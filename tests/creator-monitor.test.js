@@ -30,6 +30,7 @@ function monitor() {
     '../lib/prisma':prisma,
     '../middleware/customerAuth':{enabled:()=>true,lockCustomer:async()=>({id:'owner'})},
     '../queue/generationQueue':{addGenerationJob:async id=>{if(failQueue)throw Error('queue offline');queued.push(id);}},
+    '../services/creatorLiveService':{handleLiveVideo:async()=>false,checkLiveChannel:async()=>{}},
     axios:{get:async url=>({data:url.endsWith('/videos') ? {items:[apiVideo]} : {items:[{contentDetails:{videoId:apiVideo.id,videoPublishedAt:apiVideo.snippet.publishedAt},snippet:{title:'New upload'}}]}})},
   };
   const context={require:name=>dependencies[name] || realRequire(name),module:{exports:{}},process:{env:{YOUTUBE_API_KEY:'test-only'}},console:{info(){},warn(){},error(){}},URL,URLSearchParams,Buffer,setTimeout,setInterval};
