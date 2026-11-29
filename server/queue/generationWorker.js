@@ -12,9 +12,14 @@ const {
 const {
   runSmartGeneration,
   cleanSmartClipError,
+  probeVideoDuration,
 } = require("../services/smartGenerationService");
 const { terminateJobProcess } = require("../services/smartClipService");
 const { reconcileInterruptedJobs } = require("../services/generationRecoveryService");
+const { liveJobAllowed } = require("../services/creatorLiveService");
+const { prepareLiveCapture } = require("../services/liveCaptureService");
+const { getJobWorkspace } = require("../utils/paths");
+const fs = require("node:fs");
 
 const concurrency = Math.max(
   1,
@@ -149,7 +154,7 @@ const generationWorker = new Worker(
         where: { id: generationJobId },
         select: { cancelRequestedAt: true, status: true },
       });
-      return Boolean(current?.cancelRequestedAt || current?.status === "CANCELLED");
+      return Boolean(current?.cancelRequestedAt || current?.status === "CANCELLED" || !(await liveJobAllowed(dbJob)));
     };
 
     let lastProgressTime = Date.now();
@@ -184,6 +189,7 @@ const generationWorker = new Worker(
       }
     };
 
+    let capturedSource;
     try {
       // 3. Execute smart generation pipeline in isolated workspace
       const onClipGenerated = async (clip, allClips) => {
@@ -199,9 +205,18 @@ const generationWorker = new Worker(
         }
       };
 
+      let payload = dbJob.requestJson;
+      if (payload?.metadata?.creatorLiveCaptureId) {
+        payload = await prepareLiveCapture({ payload, sourceDir: getJobWorkspace(generationJobId).sourceDir, isCancelled, onProgress });
+        capturedSource = payload.inputPath;
+        const duration = await probeVideoDuration(capturedSource);
+        if (!(duration > 0)) throw new Error("The live section did not contain playable video.");
+        payload.videoDurationSec = duration;
+        payload.metadata.duration = duration;
+      }
       const result = await runSmartGeneration({
         generationJobId,
-        payload: dbJob.requestJson,
+        payload,
         onProgress,
         onClipGenerated,
         isCancelled,
@@ -226,7 +241,7 @@ const generationWorker = new Worker(
         return result;
       }
 
-      if (dbJob.requestJson?.metadata?.creatorVideoId && !result.clips?.length) {
+      if ((dbJob.requestJson?.metadata?.creatorVideoId || dbJob.requestJson?.metadata?.creatorLiveCaptureId) && !result.clips?.length) {
         throw new Error(result.message || "No clips could be generated from this creator upload.");
       }
       // 5. Success: persist results to database
@@ -263,7 +278,10 @@ const generationWorker = new Worker(
         return { cancelled: true };
       }
 
-      const cleanMsg = cleanSmartClipError(err);
+      const cleanMsg = dbJob.requestJson?.metadata?.creatorLiveCaptureId && err.code === "LIVE_CAPTURE_FAILED"
+        ? err.message : dbJob.requestJson?.metadata?.creatorLiveCaptureId && /^P[12]\d{3}$/.test(err.code || "")
+          ? "The database is temporarily unavailable. The live section will retry."
+          : cleanSmartClipError(err);
       const maxAttempts = job.opts.attempts || 3;
       const currentAttempt = (job.attemptsMade || 0) + 1;
       const isFinalAttempt = currentAttempt >= maxAttempts;
@@ -297,11 +315,14 @@ const generationWorker = new Worker(
 
       throw err;
     } finally {
+      if (capturedSource) fs.rmSync(capturedSource, { force: true });
       currentActiveJobId = null;
     }
   },
   {
     ...workerOptions,
+    // Live recording can occupy the worker for several minutes before rendering.
+    lockDuration: 120000,
     connection: workerConnection,
     concurrency,
   }
