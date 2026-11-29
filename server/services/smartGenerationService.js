@@ -556,7 +556,9 @@ async function runSmartGeneration({
     const effectiveVideoDuration =
       Number(payload.metadata?.duration || videoDurationSec) || maxTranscriptEnd || 0;
     const dynamicQuota = getDynamicClipQuota(effectiveVideoDuration);
-    const targetClipCount = dynamicQuota || safeMaxClips;
+    const targetClipCount = payload.metadata?.creatorVideoId
+      ? Math.min(dynamicQuota || safeMaxClips,safeMaxClips)
+      : dynamicQuota || safeMaxClips;
     console.log(
       `[SmartGenerationService][Job ${generationJobId}] Video duration: ${Math.round(effectiveVideoDuration)}s (${Math.floor(effectiveVideoDuration / 60)} min) -> Dynamic Clip Quota: ${targetClipCount} clips`
     );
@@ -666,7 +668,7 @@ async function runSmartGeneration({
   if (normalizedSourceType === "youtube") {
     const clipSession = createYouTubeClipSession({
       sourceUrl, sourceDir: workspace.sourceDir, isCancelled,
-      onFallback: () => onProgress(45, "FAST download limit reached. Trying alternate source downloader..."),
+      onFallback: () => onProgress(45, "Preparing the source video with an alternate downloader..."),
     });
     try {
     for (let i = 0; i < suggestions.length; i++) {

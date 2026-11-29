@@ -11,6 +11,8 @@ const HUB_SECRET_RENEW_WINDOW_MS = 36 * 60 * 60 * 1000;
 const SUBSCRIPTION_RETRY_MS = 20 * 60 * 60 * 1000;
 const router = express.Router();
 let renewalTimer;
+let uploadPollTimer;
+let uploadPollRunning = false;
 
 router.use((req, res, next) => {
   if (!customerAuth.enabled()) return res.status(503).json({ error: "Enable ClipFlow customer accounts before monitoring creator channels." });
@@ -174,14 +176,17 @@ async function enqueueUpload(channel, entry) {
 
   const existing = await prisma.creatorVideo.findUnique({
     where: { creatorChannelId_videoId: { creatorChannelId: channel.id, videoId: entry.videoId } },
-    select: { id: true },
   });
-  if (existing) return;
+  if (existing) {
+    if (existing.status === "QUEUEING") await queueTrackedUpload(channel, existing);
+    return;
+  }
 
-  const videoInfo = await youtubeApi("videos", { part: "snippet,liveStreamingDetails", id: entry.videoId });
+  const videoInfo = await youtubeApi("videos", { part: "snippet,liveStreamingDetails,contentDetails,status", id: entry.videoId });
   const sourceVideo = videoInfo.items?.[0];
   if (!sourceVideo || sourceVideo.snippet?.channelId !== channel.channelId) return;
   // Part 1 clips published videos. Leave upcoming and active broadcasts for the live-stream part.
+  if (sourceVideo.status?.uploadStatus && sourceVideo.status.uploadStatus !== "processed") return;
   const liveDetails = sourceVideo.liveStreamingDetails;
   if (liveDetails && !liveDetails.actualEndTime) return;
   const publishedAt = sourceVideo.snippet.publishedAt ? new Date(sourceVideo.snippet.publishedAt) : (entry.publishedAt ? new Date(entry.publishedAt) : null);
@@ -204,33 +209,90 @@ async function enqueueUpload(channel, entry) {
     throw error;
   }
 
-  let job;
-  try {
-    job = await customerAuth.createOwnedGenerationJob({ data: {
-      userId: channel.userId,
-      status: "QUEUED",
-      progress: 0,
-      stage: "New creator upload detected; waiting for generation worker...",
-      sourceType: "youtube",
-      sourceUrl: tracked.videoUrl,
-      requestJson: {
-        sourceType: "youtube", sourceUrl: tracked.videoUrl,
-        maxClips: 3, minScore: 40, clipLengthSec: 45, minDurationSec: 25,
-        maxDurationSec: 90, aspectRatio: "9:16", dualView: null,
-        videoDurationSec: 0, metadata: { title: tracked.title, creatorChannelId: channel.id, creatorVideoId: tracked.id },
-      },
-    } });
-    await prisma.creatorVideo.update({ where: { id: tracked.id }, data: { status: "QUEUED", generationJobId: job.id } });
-    await addGenerationJob(job.id);
-    console.info(`[CreatorMonitor] Queued upload ${entry.videoId} for channel ${channel.channelId}`);
-  } catch (error) {
-    const message = "Automatic clipping could not be queued. Retry it from Creator Monitor.";
-    if (job) await prisma.generationJob.update({
-      where: { id: job.id }, data: { status: "FAILED", stage: "Could not queue automatic clip generation", errorMessage: message, completedAt: new Date() },
-    }).catch(() => {});
-    await prisma.creatorVideo.update({ where: { id: tracked.id }, data: { status: "FAILED", errorMessage: message } }).catch(() => {});
-    console.error(`[CreatorMonitor] Could not queue upload ${entry.videoId}:`, error.code || error.message);
+  await queueTrackedUpload(channel, tracked, {duration:videoDurationSeconds(sourceVideo)});
+}
+
+function videoDurationSeconds(video) {
+  const match = String(video?.contentDetails?.duration || "").match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  return match ? Number(match[1] || 0)*3600 + Number(match[2] || 0)*60 + Number(match[3] || 0) : 0;
+}
+
+async function queueTrackedUpload(channel, tracked, {duration = 0, retry = false} = {}) {
+  if (!duration && (!tracked.generationJobId || retry)) {
+    const info = await youtubeApi("videos",{part:"contentDetails",id:tracked.videoId});
+    duration = videoDurationSeconds(info.items?.[0]);
   }
+  // Commit the job and its creator-video link together. The row lock also
+  // serializes simultaneous webhook deliveries, polling and manual retries.
+  const job = await prisma.$transaction(async tx => {
+    const user = await customerAuth.lockCustomer(tx, channel.userId);
+    if (user.deletionRequestedAt) return null;
+    await tx.$queryRaw`SELECT id FROM "CreatorVideo" WHERE id = ${tracked.id} FOR UPDATE`;
+    const currentChannel = await tx.creatorChannel.findUnique({where:{id:channel.id}});
+    if (!currentChannel?.active || currentChannel.deletedAt) return null;
+    const current = await tx.creatorVideo.findUnique({where:{id:tracked.id}});
+    if (!current) return null;
+    const previous = current.generationJobId ? await tx.generationJob.findUnique({where:{id:current.generationJobId}}) : null;
+    if (previous && (!retry || current.generationJobId !== tracked.generationJobId)) return previous;
+    if (retry && previous && previous.status !== "FAILED") throw routeError(409,"This generation job is not failed.");
+    const created = await tx.generationJob.create({data:{
+      userId:channel.userId, status:"QUEUED", progress:0,
+      stage:"New creator upload detected; waiting for generation worker...",
+      sourceType:"youtube", sourceUrl:current.videoUrl,
+      requestJson:{sourceType:"youtube",sourceUrl:current.videoUrl,maxClips:3,minScore:40,
+        clipLengthSec:45,minDurationSec:25,maxDurationSec:90,aspectRatio:"9:16",dualView:null,
+        videoDurationSec:duration,
+        metadata:{title:current.title,duration,creatorChannelId:channel.id,creatorVideoId:current.id}},
+    }});
+    await tx.creatorVideo.update({where:{id:current.id},data:{generationJobId:created.id,status:"QUEUEING",errorMessage:null}});
+    return created;
+  });
+  if (!job || job.status !== "QUEUED") return Boolean(job);
+  try {
+    // addGenerationJob uses a deterministic BullMQ job ID, making delivery retries safe.
+    await addGenerationJob(job.id);
+    await prisma.creatorVideo.updateMany({where:{id:tracked.id,generationJobId:job.id},data:{status:"QUEUED",errorMessage:null}});
+    return true;
+  } catch (error) {
+    await prisma.creatorVideo.updateMany({where:{id:tracked.id,generationJobId:job.id},data:{status:"QUEUEING",errorMessage:"Waiting for the generation queue to reconnect. ClipFlow will retry automatically."}});
+    console.warn(`[CreatorMonitor] Queue delivery pending for ${tracked.videoId}:`,error.code || error.message);
+    return false;
+  }
+}
+
+async function checkChannelUploads(channel) {
+  if (!channel.active || channel.deletedAt || !channel.uploadsPlaylistId) return;
+  let pageToken;
+  do {
+    const result = await youtubeApi("playlistItems",{part:"snippet,contentDetails",playlistId:channel.uploadsPlaylistId,maxResults:50,...(pageToken ? {pageToken} : {})});
+    let reachedExisting = false;
+    for (const item of result.items || []) {
+      const videoId = item.contentDetails?.videoId;
+      const publishedAt = item.contentDetails?.videoPublishedAt;
+      if (!/^[\w-]{11}$/.test(videoId || "")) continue;
+      if (publishedAt && new Date(publishedAt) < channel.createdAt) { reachedExisting = true; continue; }
+      await enqueueUpload(channel,{videoId,channelId:channel.channelId,title:item.snippet?.title || "New upload",publishedAt});
+    }
+    pageToken = reachedExisting ? null : result.nextPageToken;
+  } while (pageToken);
+}
+
+async function pollUploads() {
+  if (uploadPollRunning || !customerAuth.enabled()) return;
+  uploadPollRunning = true;
+  try {
+    let cursor;
+    while (true) {
+      const channels = await prisma.creatorChannel.findMany({where:{active:true,deletedAt:null},orderBy:{id:"asc"},take:100,...(cursor ? {cursor:{id:cursor},skip:1} : {})});
+      if (!channels.length) break;
+      for (const channel of channels) {
+        const pending = await prisma.creatorVideo.findMany({where:{creatorChannelId:channel.id,status:"QUEUEING"}});
+        for (const video of pending) await queueTrackedUpload(channel,video).catch(error=>console.warn("[CreatorMonitor] Queue recovery failed:",error.code || error.message));
+        await checkChannelUploads(channel).catch(error=>console.warn(`[CreatorMonitor] Upload check failed for ${channel.id}:`,error.status || error.code || error.message));
+      }
+      cursor = channels.at(-1).id;
+    }
+  } finally { uploadPollRunning = false; }
 }
 
 async function seedExistingUploads(channel) {
@@ -408,24 +470,9 @@ router.post("/:id/videos/:videoId/retry", apiHandler(async (req, res) => {
   } else if (video.status !== "FAILED") {
     throw routeError(409, "This upload does not have a failed generation job to retry.");
   }
-  const job = await customerAuth.createOwnedGenerationJob({ data: {
-    userId: channel.userId, status: "QUEUED", progress: 0,
-    stage: "Retrying automatic clip generation...", sourceType: "youtube", sourceUrl: video.videoUrl,
-    requestJson: {
-      sourceType: "youtube", sourceUrl: video.videoUrl, maxClips: 3,
-      minScore: 40, clipLengthSec: 45, minDurationSec: 25, maxDurationSec: 90,
-      aspectRatio: "9:16", dualView: null, videoDurationSec: 0,
-      metadata: { title: video.title, creatorChannelId: channel.id, creatorVideoId: video.id },
-    },
-  } });
-  try {
-    await addGenerationJob(job.id);
-    await prisma.creatorVideo.update({ where: { id: video.id }, data: { generationJobId: job.id, status: "QUEUED", errorMessage: null } });
-  } catch (error) {
-    const message = "Automatic clipping could not be queued. Check the generation worker and retry.";
-    await prisma.generationJob.update({ where: { id: job.id }, data: { status: "FAILED", stage: "Could not queue automatic clip generation", errorMessage: message, completedAt: new Date() } }).catch(() => {});
-    throw routeError(503, message);
-  }
+  if (!channel.active) throw routeError(409,"Resume monitoring this creator before retrying clips.");
+  const queued = await queueTrackedUpload(channel,video,{retry:true});
+  if (!queued) throw routeError(503,"The generation queue is unavailable. ClipFlow will retry delivery automatically.");
   res.json({ success: true });
 }));
 
@@ -436,7 +483,7 @@ async function verifyWebhook(req, res) {
     const topic = String(req.query["hub.topic"] || "");
     const token = String(req.query["hub.verify_token"] || "");
     const challenge = String(req.query["hub.challenge"] || "");
-    if (!channel || !["subscribe", "unsubscribe"].includes(mode) || topic !== topicUrl(channel.channelId) || !challenge) return res.sendStatus(404);
+    if ((mode === "subscribe" && (!channel?.active || channel.deletedAt)) || !channel || !["subscribe", "unsubscribe"].includes(mode) || topic !== topicUrl(channel.channelId) || !challenge) return res.sendStatus(404);
     const expected = Buffer.from(channel.hubSecret);
     const provided = Buffer.from(token);
     if (expected.length !== provided.length || !crypto.timingSafeEqual(expected, provided)) return res.sendStatus(403);
@@ -493,7 +540,12 @@ async function renewSubscriptions() {
 }
 
 function startRenewalLoop() {
-  if (renewalTimer) return;
+  if (renewalTimer || !customerAuth.enabled()) return;
+  const checkUploads = () => pollUploads().catch(error=>console.error("[CreatorMonitor] Upload polling failed:",error.code || error.message));
+  const startupPoll = setTimeout(checkUploads,20000);
+  startupPoll.unref?.();
+  uploadPollTimer = setInterval(checkUploads,5*60*1000);
+  uploadPollTimer.unref?.();
   const run = () => renewSubscriptions().catch(error => console.error("[CreatorMonitor] Subscription renewal check failed:", error.code || error.message));
   const initial = setTimeout(run, 15000);
   initial.unref?.();
@@ -501,4 +553,4 @@ function startRenewalLoop() {
   renewalTimer.unref?.();
 }
 
-module.exports = { router, verifyWebhook, receiveWebhook, startRenewalLoop, parseFeed };
+module.exports = { router, verifyWebhook, receiveWebhook, startRenewalLoop, parseFeed, enqueueUpload, checkChannelUploads, pollUploads, queueTrackedUpload, listChannels };
