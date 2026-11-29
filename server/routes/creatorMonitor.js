@@ -4,6 +4,7 @@ const crypto = require("node:crypto");
 const prisma = require("../lib/prisma");
 const customerAuth = require("../middleware/customerAuth");
 const { addGenerationJob } = require("../queue/generationQueue");
+const { handleLiveVideo, checkLiveChannel } = require("../services/creatorLiveService");
 
 const HUB_URL = "https://pubsubhubbub.appspot.com/subscribe";
 const HUB_LEASE_SECONDS = 432000;
@@ -177,7 +178,7 @@ async function enqueueUpload(channel, entry) {
   const existing = await prisma.creatorVideo.findUnique({
     where: { creatorChannelId_videoId: { creatorChannelId: channel.id, videoId: entry.videoId } },
   });
-  if (existing) {
+  if (existing && !channel.liveClippingEnabled) {
     if (existing.status === "QUEUEING") await queueTrackedUpload(channel, existing);
     return;
   }
@@ -185,7 +186,12 @@ async function enqueueUpload(channel, entry) {
   const videoInfo = await youtubeApi("videos", { part: "snippet,liveStreamingDetails,contentDetails,status", id: entry.videoId });
   const sourceVideo = videoInfo.items?.[0];
   if (!sourceVideo || sourceVideo.snippet?.channelId !== channel.channelId) return;
-  // Part 1 clips published videos. Leave upcoming and active broadcasts for the live-stream part.
+  if (await handleLiveVideo(channel, sourceVideo)) return;
+  if (existing) {
+    if (existing.status === "QUEUEING") await queueTrackedUpload(channel, existing);
+    return;
+  }
+  // Published-video jobs exclude ongoing broadcasts; enabled live monitors were handled above.
   if (sourceVideo.status?.uploadStatus && sourceVideo.status.uploadStatus !== "processed") return;
   const liveDetails = sourceVideo.liveStreamingDetails;
   if (liveDetails && !liveDetails.actualEndTime) return;
@@ -286,6 +292,7 @@ async function pollUploads() {
       const channels = await prisma.creatorChannel.findMany({where:{active:true,deletedAt:null},orderBy:{id:"asc"},take:100,...(cursor ? {cursor:{id:cursor},skip:1} : {})});
       if (!channels.length) break;
       for (const channel of channels) {
+        await checkLiveChannel(channel).catch(error => console.warn("[CreatorMonitor] Live check failed:", error.code || "LIVE_CHECK_FAILED"));
         const pending = await prisma.creatorVideo.findMany({where:{creatorChannelId:channel.id,status:"QUEUEING"}});
         for (const video of pending) await queueTrackedUpload(channel,video).catch(error=>console.warn("[CreatorMonitor] Queue recovery failed:",error.code || error.message));
         await checkChannelUploads(channel).catch(error=>console.warn(`[CreatorMonitor] Upload check failed for ${channel.id}:`,error.status || error.code || error.message));
@@ -343,8 +350,17 @@ async function getOwnedChannel(userId, id) {
 async function listChannels(userId) {
   const channels = await prisma.creatorChannel.findMany({
     where: { userId, deletedAt: null }, orderBy: { createdAt: "desc" },
-    include: { videos: { where: { status: { not: "EXISTING" } }, orderBy: { createdAt: "desc" }, take: 8 } },
+    include: {
+      videos: { where: { status: { not: "EXISTING" } }, orderBy: { createdAt: "desc" }, take: 8 },
+      liveCaptures: { orderBy: { createdAt: "desc" }, take: 8 },
+    },
   });
+  for (const channel of channels) {
+    channel.videos = [...channel.videos, ...channel.liveCaptures.map(capture => ({
+      ...capture, isLiveCapture: true, videoUrl: `https://www.youtube.com/watch?v=${capture.videoId}`,
+      publishedAt: capture.windowStart,
+    }))].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 12);
+  }
   const jobIds = channels.flatMap(channel => channel.videos.map(video => video.generationJobId).filter(Boolean));
   const jobs = jobIds.length ? await prisma.generationJob.findMany({
     where: { id: { in: jobIds }, userId }, select: { id: true, status: true, progress: true, stage: true, errorMessage: true, resultJson: true },
@@ -355,6 +371,8 @@ async function listChannels(userId) {
     channelUrl: channel.channelUrl, thumbnailUrl: channel.thumbnailUrl,
     active: channel.active, subscriptionStatus: channel.subscriptionStatus,
     lastError: channel.lastError, createdAt: channel.createdAt,
+    liveClippingEnabled: channel.liveClippingEnabled, liveStatus: channel.liveStatus,
+    liveTitle: channel.liveTitle, lastLiveCheckAt: channel.lastLiveCheckAt, liveError: channel.liveError,
     videos: channel.videos.map(video => {
       const job = jobMap.get(video.generationJobId) || null;
       const clips = Array.isArray(job?.resultJson?.clips) ? job.resultJson.clips.map(clip => ({
@@ -400,6 +418,7 @@ router.post("/", apiHandler(async (req, res) => {
     thumbnailUrl: resolved.thumbnailUrl,
     uploadsPlaylistId: resolved.uploadsPlaylistId,
     active: true,
+    liveClippingEnabled: req.body.liveClippingEnabled === true,
     subscriptionStatus: "PENDING",
     subscriptionExpiresAt: null,
     lastSubscriptionRequestAt: null,
@@ -446,6 +465,16 @@ router.patch("/:id", apiHandler(async (req, res) => {
   try { await requestHub(updated, active ? "subscribe" : "unsubscribe"); }
   catch (error) { if (active) throw error; }
   res.json({ channel: (await listChannels(req.user.id)).find(item => item.id === channel.id) });
+}));
+
+router.patch("/:id/live", apiHandler(async (req, res) => {
+  if (!requireOwner(req, res)) return;
+  const channel = await getOwnedChannel(req.user.id, req.params.id);
+  if (typeof req.body?.enabled !== "boolean") throw routeError(400, "Choose whether live clipping should be enabled.");
+  await prisma.creatorChannel.update({ where: { id: channel.id }, data: {
+    liveClippingEnabled: req.body.enabled, liveStatus: "OFFLINE", liveError: null,
+  } });
+  res.json({ success: true });
 }));
 
 router.delete("/:id", apiHandler(async (req, res) => {

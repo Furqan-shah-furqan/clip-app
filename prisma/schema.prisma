@@ -187,13 +187,36 @@ model CreatorChannel {
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
   deletedAt                DateTime?
+  liveClippingEnabled      Boolean  @default(false)
+  liveStatus               String   @default("OFFLINE")
+  liveVideoId              String?
+  liveTitle                String?
+  lastLiveCheckAt          DateTime?
+  liveError                String?
 
   user                     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   videos                   CreatorVideo[]
+  liveCaptures             CreatorLiveCapture[]
 
   @@unique([userId, channelId])
   @@index([channelId, active, deletedAt])
   @@index([active, subscriptionExpiresAt])
+}
+
+model CreatorLiveCapture {
+  id                String   @id @default(cuid())
+  creatorChannelId  String
+  videoId           String
+  title             String
+  windowStart       DateTime
+  generationJobId   String?  @unique
+  status            String   @default("QUEUEING")
+  errorMessage      String?
+  createdAt         DateTime @default(now())
+  creatorChannel    CreatorChannel @relation(fields: [creatorChannelId], references: [id], onDelete: Cascade)
+
+  @@unique([creatorChannelId, videoId, windowStart])
+  @@index([creatorChannelId, createdAt])
 }
 
 model CreatorVideo {

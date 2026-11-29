@@ -1,0 +1,129 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const vm = require('node:vm');
+const { createRequire } = require('node:module');
+const { spawnSync } = require('node:child_process');
+
+function load(name, deps, extra = {}) {
+  const file = path.resolve(__dirname, '../server/services', name + '.js');
+  const real = createRequire(file);
+  const context = vm.createContext({ require: n => deps[n] || real(n), module: { exports: {} },
+    process: { env: {} }, console: { warn() {} }, URL, setTimeout, clearTimeout, setInterval, clearInterval, ...extra });
+  vm.runInContext(fs.readFileSync(file, 'utf8'), context);
+  return context;
+}
+
+function monitor() {
+  const channel = { id: 'creator', userId: 'owner', channelId: 'UC' + 'a'.repeat(22), active: true, liveClippingEnabled: true };
+  const captures = [], jobs = [], queued = [];
+  let fail = false, discoveryError = false, deleted = false, lock = Promise.resolve();
+  const db = {
+    $transaction: async fn => { const previous = lock; let unlock; lock = new Promise(r => unlock = r); await previous; try { return await fn(db); } finally { unlock(); } },
+    creatorChannel: { findUnique: async () => channel, update: async ({ data }) => Object.assign(channel, data) },
+    creatorLiveCapture: {
+      findMany: async ({ where, take }) => captures.filter(c => c.creatorChannelId === where.creatorChannelId && (!where.status || where.status === c.status)).slice().reverse().slice(0, take),
+      findFirst: async ({ where }) => captures.find(c => c.videoId === where.videoId),
+      findUnique: async ({ where }) => { const key = where.creatorChannelId_videoId_windowStart; return captures.find(c => c.videoId === key.videoId && +c.windowStart === +key.windowStart); },
+      create: async ({ data }) => { const capture = { id: 'capture-' + captures.length, status: 'QUEUEING', ...data }; captures.push(capture); return capture; },
+      update: async ({ where, data }) => Object.assign(captures.find(c => c.id === where.id), data),
+    },
+    generationJob: {
+      create: async ({ data }) => { const job = { id: 'job-' + jobs.length, ...data }; jobs.push(job); return job; },
+      findUnique: async ({ where }) => jobs.find(j => j.id === where.id),
+    },
+  };
+  const h = load('creatorLiveService', {
+    '../lib/prisma': db,
+    '../middleware/customerAuth': { lockCustomer: async () => ({ deletionRequestedAt: deleted }) },
+    '../queue/generationQueue': { addGenerationJob: async id => { if (fail) throw Error('offline'); queued.push(id); } },
+    './liveCaptureService': { findChannelLive: async () => { if (discoveryError) throw Error('provider secret must stay private'); return { id: 'liveVideo01', title: 'Creator live', is_live: true }; } },
+  });
+  return { api: h.module.exports, channel, captures, jobs, queued, setFail: v => fail = v, setError: v => discoveryError = v, setDeleted: v => deleted = v };
+}
+
+test('duplicate live checks queue one owned capture, then allow a later section only after completion', async () => {
+  const m = monitor(), video = { id: 'liveVideo01', title: 'Live' }, now = new Date('2026-11-29T12:00:01Z');
+  await Promise.all([m.api.queueLiveCapture(m.channel, video, now), m.api.queueLiveCapture(m.channel, video, now)]);
+  assert.equal(m.jobs.length, 1); assert.equal(m.queued.length, 1); assert.equal(m.jobs[0].userId, 'owner');
+  assert.equal(m.jobs[0].requestJson.metadata.creatorLiveCaptureId, m.captures[0].id);
+  await m.api.queueLiveCapture(m.channel, video, new Date(+now + 300000)); assert.equal(m.jobs.length, 1);
+  m.jobs[0].status = 'COMPLETED';
+  await m.api.queueLiveCapture(m.channel, video, now); assert.equal(m.jobs.length, 1);
+  await m.api.queueLiveCapture(m.channel, video, new Date(+now + 300000)); assert.equal(m.jobs.length, 2);
+});
+
+test('upcoming broadcasts wait, active broadcasts queue, and sampled archives do not download again', async () => {
+  const m = monitor();
+  const video = { id: 'liveVideo01', snippet: { title: 'Live', liveBroadcastContent: 'upcoming' }, liveStreamingDetails: { scheduledStartTime: '2026-11-29T12:00:00Z' } };
+  assert.equal(await m.api.handleLiveVideo(m.channel, video), true); assert.equal(m.channel.liveStatus, 'UPCOMING'); assert.equal(m.jobs.length, 0);
+  video.liveStreamingDetails.actualStartTime = '2026-11-29T12:00:00Z';
+  await m.api.handleLiveVideo(m.channel, video); assert.equal(m.channel.liveStatus, 'LIVE'); assert.equal(m.jobs.length, 1);
+  video.liveStreamingDetails.actualEndTime = '2026-11-29T13:00:00Z';
+  assert.equal(await m.api.handleLiveVideo(m.channel, video), true); assert.equal(m.channel.liveStatus, 'ENDED'); assert.equal(m.jobs.length, 1);
+});
+
+test('paused, disabled or deleting accounts cannot create live jobs and ownership is enforced', async () => {
+  for (const state of ['paused', 'disabled', 'deleted']) {
+    const m = monitor(); if (state === 'paused') m.channel.active = false;
+    if (state === 'disabled') m.channel.liveClippingEnabled = false;
+    if (state === 'deleted') m.setDeleted(true);
+    await m.api.queueLiveCapture(m.channel, { id: 'liveVideo01' }); assert.equal(m.jobs.length, 0);
+  }
+  const m = monitor(); await m.api.queueLiveCapture(m.channel, { id: 'liveVideo01' });
+  assert.equal(await m.api.liveJobAllowed(m.jobs[0]), true);
+  assert.equal(await m.api.liveJobAllowed({ ...m.jobs[0], userId: 'another-user' }), false);
+  m.channel.liveClippingEnabled = false; assert.equal(await m.api.liveJobAllowed(m.jobs[0]), false);
+});
+
+test('queue delivery recovers the same live job and discovery errors remain safe', async () => {
+  const m = monitor(); m.setFail(true); await m.api.queueLiveCapture(m.channel, { id: 'liveVideo01' });
+  assert.equal(m.captures[0].status, 'QUEUEING'); m.setFail(false); await m.api.checkLiveChannel(m.channel);
+  assert.equal(m.jobs.length, 1); assert.equal(m.captures[0].status, 'QUEUED');
+  m.setError(true); await m.api.checkLiveChannel(m.channel); assert.equal(m.channel.liveStatus, 'ERROR');
+  assert.ok(!m.channel.liveError.includes('provider secret'));
+});
+
+test('bounded recorder produces playable video of the requested duration', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'live-capture-'));
+  const { captureStream } = require('../server/services/liveCaptureService');
+  try {
+    const source = path.join(dir, 'fixture.mp4'), outputPath = path.join(dir, 'capture.mp4');
+    const made = spawnSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:d=4:r=10', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-threads', '1', '-c:a', 'aac', source], { encoding: 'utf8' });
+    assert.equal(made.status, 0, made.stderr);
+    await captureStream({ inputUrl: source, audioUrl: source, outputPath, durationSec: 2 });
+    const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', outputPath], { encoding: 'utf8' });
+    assert.equal(probe.status, 0, probe.stderr); assert.ok(Math.abs(Number(probe.stdout) - 2) < .2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('live preparation supports separate HLS audio and video and rejects untrusted addresses', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'live-prepare-'));
+  let mediaHost = 'manifest.googlevideo.com';
+  const h = load('liveCaptureService', { './youtubeDownloader': {
+    getYtDlpPath: () => 'yt-dlp', buildYtDlpBaseArgs: () => [], resolveYouTubeCookieFile: () => ({ valid: false }),
+    runCommand: async () => ({ stdout: JSON.stringify({ id: 'liveVideo01', is_live: true, channel_id: 'channel', formats: [
+      { url: `https://${mediaHost}/video`, height: 720, vcodec: 'avc1', acodec: 'none' },
+      { url: `https://${mediaHost}/audio`, vcodec: 'none' },
+    ] }) }),
+  } });
+  vm.runInContext('captureStream = async options => { globalThis.options = options; };', h);
+  const args = { payload: { metadata: { liveVideoId: 'liveVideo01', liveChannelId: 'channel' } }, sourceDir: dir, isCancelled: async () => false, onProgress: async () => {} };
+  try {
+    const payload = await h.module.exports.prepareLiveCapture(args);
+    assert.equal(payload.sourceType, 'upload'); assert.equal(h.options.durationSec, 120);
+    assert.equal(h.options.audioUrl, 'https://manifest.googlevideo.com/audio');
+    mediaHost = '127.0.0.1';
+    await assert.rejects(h.module.exports.prepareLiveCapture(args), /unsupported live media address/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('turning live clipping off interrupts an active recording', async () => {
+  const { EventEmitter } = require('node:events'); let killed = false;
+  const child = new EventEmitter(); child.stderr = new EventEmitter(); child.kill = () => { killed = true; child.emit('close', 1); };
+  const h = load('liveCaptureService', { 'node:child_process': { spawn: () => child }, './youtubeDownloader': { getFfmpegPath: () => 'ffmpeg' } });
+  await assert.rejects(h.module.exports.captureStream({ inputUrl: 'https://manifest.googlevideo.com/video', outputPath: 'unused', durationSec: 120, isCancelled: async () => true }), /Job cancelled by user/);
+  assert.equal(killed, true);
+});

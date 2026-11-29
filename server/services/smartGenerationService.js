@@ -556,7 +556,7 @@ async function runSmartGeneration({
     const effectiveVideoDuration =
       Number(payload.metadata?.duration || videoDurationSec) || maxTranscriptEnd || 0;
     const dynamicQuota = getDynamicClipQuota(effectiveVideoDuration);
-    const targetClipCount = payload.metadata?.creatorVideoId
+    const targetClipCount = (payload.metadata?.creatorVideoId || payload.metadata?.creatorLiveCaptureId)
       ? Math.min(dynamicQuota || safeMaxClips,safeMaxClips)
       : dynamicQuota || safeMaxClips;
     console.log(
