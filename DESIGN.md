@@ -55,6 +55,7 @@ Output the review as a markdown table with columns Before | After | Why, one row
 - 2026-11-30: Amber replaces purple and pink on actions and interactive states. Iris is reserved for processing and the Live tag.
 - 2026-11-30: The top monitor section uses only the heading "Monitor a channel"; remove "Add a creator" and the repeated kicker.
 - 2026-11-30: Keep button labels and button groups centered.
+- 2026-12-01: Apply the warm dashboard reference across all pages. Use cream and tinted charcoal surfaces, flat amber actions, an 8px spacing rhythm, and one soft card shadow. Day mode is the default for new visitors. Saved preferences and caption content styles still apply.
 - Add a dated entry here whenever the owner corrects a design decision.
 
 ## Implementation notes
