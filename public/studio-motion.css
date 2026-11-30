@@ -1,6 +1,6 @@
-::view-transition-group(root) { animation-duration: 240ms; }
+::view-transition-group(root) { animation-duration: 380ms; }
 ::view-transition-old(root),
-::view-transition-new(root) { animation-timing-function: ease-in-out; }
+::view-transition-new(root) { animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
 
 :root body[data-cf-theme] .ui-theme-toggle,
 :root body[data-cf-theme] #workspaceSidebar .ui-theme-toggle {
@@ -61,6 +61,69 @@
 }
 
 :root body.home-page #viewGenerate #heroInputCard { gap: 10px; }
+@media (min-width: 900px) {
+  :root body.home-page #viewGenerate #heroInputCard {
+    grid-template-columns: calc(max(350px, (100% - 10px) * .425) + 100px) minmax(0, 1fr);
+  }
+}
+
+:root body.home-page[data-cf-theme] .clip-card-wrap .clip-card-ring {
+  --ring-size: calc(var(--length-98point-4px) * .9 + 20px);
+  flex-basis: var(--ring-size);
+  width: var(--ring-size);
+  height: var(--ring-size);
+}
+
+.clip-card-progress { --progress-pink: #f55bab; --progress-purple: #8e52e9; }
+:root body.home-page[data-cf-theme] .clip-card-progress .clip-card-progress-colors {
+  background: conic-gradient(var(--progress-pink), var(--progress-purple), var(--progress-pink)) !important;
+}
+
+:root body.home-page[data-cf-theme] .clip-card-progress #cancelGenerationBtn {
+  position: relative;
+  inset: auto;
+  flex: 0 0 40px;
+  min-width: 40px;
+  width: 40px;
+  min-height: 40px !important;
+  height: 40px !important;
+  padding: 0;
+  border-radius: 50% !important;
+  background: var(--cf-raised) !important;
+  color: #e54c4c !important;
+  font-size: 18px;
+  line-height: 1;
+}
+
+:root body.home-page[data-cf-theme] .clip-card-wrap #clearUrlBtn {
+  position: absolute;
+  inset: 0 41px 0 auto;
+  transform: none;
+  margin: auto 0;
+  width: 40px;
+  height: 40px;
+  min-height: 40px !important;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0 !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+}
+#clearUrlBtn svg { width: 10px; height: 10px; }
+:root body.home-page[data-cf-theme] .clip-card-wrap .cf-search-input { padding-right: 84px !important; }
+
+#expectedOutputGridCol {
+  height: 100%;
+  overflow: auto;
+  scrollbar-width: none;
+}
+#expectedOutputGridCol::-webkit-scrollbar { display: none; }
+
+@media (max-width: 899px) {
+  #expectedOutputGridCol { max-height: min(60dvh, 460px); }
+}
+
 .clip-card-progress .clip-card-activity {
   flex: 1;
   min-width: 0;
@@ -74,10 +137,13 @@
   overflow: hidden;
 }
 .hero-reference .clip-card-activity .clip-card-loading {
-  height: 18px;
+  height: 48px;
   justify-content: flex-start;
 }
-.hero-reference .clip-card-activity .clip-card-loading span { height: 18px; }
+:root body.home-page[data-cf-theme] .clip-card-activity .clip-card-loading span {
+  height: 48px;
+  background: linear-gradient(180deg, var(--progress-pink), var(--progress-purple)) !important;
+}
 .hero-reference:not([data-loading="true"]) .clip-card-activity .clip-card-loading { display: none; }
 
 :root body.home-page[data-cf-theme] .clip-card-progress #heroGenerationStage {
@@ -85,6 +151,9 @@
   background: none;
   font-size: clamp(.8rem, 1.3vw, 1rem);
   animation: none;
+}
+:root body.home-page[data-cf-theme] .hero-reference[data-loading="true"] #heroGenerationStage {
+  font-size: clamp(.4rem, .65vw, .5rem);
 }
 .clip-card-stage > span { display: block; grid-area: 1 / 1; }
 .hero-reference[data-loading="true"] .clip-card-stage > span {

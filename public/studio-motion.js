@@ -31,8 +31,9 @@
     ripples.set(action, clip);
     const animation = dot.animate([
       {transform: 'scale(0)', opacity: .24},
+      {transform: 'scale(.72)', opacity: .16, offset: .62},
       {transform: 'scale(1)', opacity: 0},
-    ], {duration: 460, easing: 'cubic-bezier(.16,1,.3,1)'});
+    ], {duration: 760, easing: 'ease-out'});
     const removeRipple = () => {
       clip.remove();
       if (ripples.get(action) === clip) ripples.delete(action);
