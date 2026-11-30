@@ -13,7 +13,7 @@ function lookupError(error) {
   } else if (/timed out|ETIMEDOUT/i.test(text)) {
     code = "LIVE_LOOKUP_TIMEOUT"; message = "YouTube live lookup timed out on this server. ClipFlow will retry automatically.";
   } else if (/confirm.*not a bot|sign in|login required|cookies.*expired/i.test(text)) {
-    code = "LIVE_AUTH_REQUIRED"; message = "YouTube requires fresh server cookies for live access. Update the Render YouTube cookies secret.";
+    code = "LIVE_AUTH_REQUIRED"; message = "YouTube rejected this server's session or IP. Verify the active cookies and live-source access.";
   } else if (/403|429|proof of origin|PO Token/i.test(text)) {
     code = "LIVE_ACCESS_BLOCKED"; message = "YouTube blocked live access from this server. Check the downloader and server cookies.";
   }
