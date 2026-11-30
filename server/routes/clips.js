@@ -774,6 +774,11 @@ router.get("/cookies-status", (req, res) => {
   const resolved = resolveYouTubeCookieFile();
   const activePath = resolved.valid ? resolved.path : null;
   const configured = Boolean(activePath);
+  const contents = activePath ? fs.readFileSync(activePath) : null;
+  const authCookieCount = contents ? contents.toString("utf8").split(/\r?\n/).filter(line => {
+    const fields = line.replace(/^#HttpOnly_/, "").split("\t");
+    return /(?:^|\.)youtube\.com$/.test(fields[0] || "") && /^(?:SID|HSID|SSID|APISID|SAPISID|LOGIN_INFO|__Secure-[13]P(?:SID|APISID))$/.test(fields[5] || "");
+  }).length : 0;
   return res.json({
     configured,
     source: activePath
@@ -785,7 +790,8 @@ router.get("/cookies-status", (req, res) => {
       : "none",
     filename: activePath ? path.basename(activePath) : null,
     // Compare deployments without exposing session cookies or their contents.
-    fingerprint: activePath ? require("node:crypto").createHash("sha256").update(fs.readFileSync(activePath)).digest("hex").slice(0, 12) : null,
+    fingerprint: contents ? require("node:crypto").createHash("sha256").update(contents).digest("hex").slice(0, 12) : null,
+    authCookieCount,
   });
 });
 

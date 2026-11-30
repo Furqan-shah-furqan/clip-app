@@ -25,9 +25,11 @@ test('cookie status uses the real resolver and returns no cookie contents', () =
     let result;
     route.route.stack[0].handle({}, { json: data => { result = data; } });
     assert.equal(result.configured, true); assert.equal(result.filename, 'cookies.txt');
+    assert.equal(result.authCookieCount, 1);
     assert.match(result.fingerprint, /^[a-f0-9]{12}$/); assert.ok(!JSON.stringify(result).includes(secret));
     valid = false;
     route.route.stack[0].handle({}, { json: data => { result = data; } });
     assert.equal(result.configured, false); assert.equal(result.fingerprint, null);
+    assert.equal(result.authCookieCount, 0);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
