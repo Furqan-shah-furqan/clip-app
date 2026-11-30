@@ -127,3 +127,35 @@ test('turning live clipping off interrupts an active recording', async () => {
   await assert.rejects(h.module.exports.captureStream({ inputUrl: 'https://manifest.googlevideo.com/video', outputPath: 'unused', durationSec: 120, isCancelled: async () => true }), /Job cancelled by user/);
   assert.equal(killed, true);
 });
+
+test('expired cookie lookup retries a public client without forwarding the cookies', async () => {
+  const calls = [];
+  const channelId = 'UC' + 'a'.repeat(22);
+  const h = load('liveCaptureService', { './youtubeDownloader': {
+    getYtDlpPath: () => 'yt-dlp', resolveYouTubeCookieFile: () => ({ valid: true, path: 'private-cookies' }),
+    buildYtDlpBaseArgs: options => options,
+    runCommand: async (command, options) => {
+      calls.push(options);
+      if (calls.length === 1) throw Error('Sign in to confirm you are not a bot');
+      return { stdout: JSON.stringify({ id: 'liveVideo01', channel_id: channelId, is_live: true }) };
+    },
+  } });
+  assert.equal((await h.module.exports.findChannelLive(channelId)).is_live, true);
+  assert.equal(calls.length, 2); assert.equal(calls[0].cookiePath, 'private-cookies');
+  assert.equal(calls[1].cookiePath, null); assert.equal(calls[1].playerClient, 'android_vr');
+});
+
+test('live lookup errors identify the failure without exposing provider output', () => {
+  const { lookupError } = require('../server/services/liveCaptureService');
+  for (const [text, code] of [
+    ['yt-dlp timed out after 45s', 'LIVE_LOOKUP_TIMEOUT'],
+    ['unrecognized arguments: --flag', 'LIVE_DOWNLOADER_UNAVAILABLE'],
+    ["Sign in to confirm you're not a bot https://private.example/token", 'LIVE_AUTH_REQUIRED'],
+    ['HTTP Error 403 https://private.example/token', 'LIVE_ACCESS_BLOCKED'],
+    ['unexpected private provider details', 'LIVE_LOOKUP_FAILED'],
+  ]) {
+    const error = lookupError(new Error(text));
+    assert.equal(error.code, code); assert.equal(error.liveLookupError, true);
+    assert.ok(!error.message.includes('private'));
+  }
+});

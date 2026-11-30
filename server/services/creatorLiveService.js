@@ -81,7 +81,7 @@ async function checkLiveChannel(channel) {
   } catch (error) {
     console.warn(`[CreatorMonitor] Live check failed for ${channel.id}:`, error.code || "LIVE_CHECK_FAILED");
     await prisma.creatorChannel.update({ where: { id: channel.id }, data: {
-      liveStatus: "ERROR", lastLiveCheckAt: new Date(), liveError: "Live monitoring could not check or queue this stream. ClipFlow will retry automatically.",
+      liveStatus: "ERROR", lastLiveCheckAt: new Date(), liveError: error.liveLookupError ? error.message : "Live monitoring could not check or queue this stream. ClipFlow will retry automatically.",
     } });
   }
 }
