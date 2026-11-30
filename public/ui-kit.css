@@ -57,6 +57,23 @@ body[data-cf-theme] input[type=range]::-moz-range-thumb { width:var(--ui-check-s
 .ui-public-header { display:flex; align-items:center; justify-content:space-between; gap:var(--ui-space-4); max-width:var(--length-80vw); margin:auto; padding:var(--ui-space-6) 0; }
 .ui-public-header nav { display:flex; gap:var(--ui-space-4); align-items:center; flex-wrap:wrap; }
 .ui-brand { color:var(--cf-ink); text-decoration:none; font-weight:600; }
+:is(.ui-brand, .profile-brand) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+:is(.ui-brand, .profile-brand)::before {
+  content: "";
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+:is(.ui-brand, .profile-brand)::before,
+:root body[data-cf-theme] :is(.workspace-sidebar-mark, .home-brand-mark, .publish-topbar .brand-mark) {
+  background: #fff url('/clipflow-logo.jpg') center / 143% auto no-repeat !important;
+  color: transparent !important;
+}
 .ui-public-header nav a { color:var(--cf-ink); }
 .ui-theme-toggle { display:inline-flex !important; align-items:center; gap:var(--ui-space-2); }
 .ui-theme-track { width:var(--ui-toggle-width); height:var(--ui-toggle-height); border-radius:var(--ui-pill-radius); background:var(--ui-gradient); position:relative; }

@@ -81,7 +81,9 @@ function sendConnectedHtml({
   message,
   returnTo = "/publish.html?from=oauth",
 }) {
-  const safeReturnTo = escapeHtml(buildSafeReturnTo(returnTo));
+  const destination = buildSafeReturnTo(returnTo);
+  const safeReturnTo = escapeHtml(destination);
+  const returnLabel = destination === "/profile.html#connectionPanel" ? "Profile" : "Publish Center";
   title = escapeHtml(title);
   message = escapeHtml(message);
 
@@ -96,8 +98,8 @@ function sendConnectedHtml({
       <body style="font-family: Arial, sans-serif; padding: 24px;">
         <h2>${title}</h2>
         <p>${message}</p>
-        <p>Returning to Publish Center...</p>
-        <a href="${safeReturnTo}">Back to Publish Center</a>
+        <p>Returning to ${returnLabel}...</p>
+        <a href="${safeReturnTo}">Back to ${returnLabel}</a>
       </body>
     </html>
   `;
