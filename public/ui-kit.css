@@ -189,3 +189,6 @@ body[data-cf-theme][data-input-mode=keyboard] *,body[data-cf-theme][data-input-m
 :root body[data-cf-theme] :is(.ce-back-btn,.workspace-sidebar-toggle,.workspace-sidebar-close,.cf-settings-button,.cf-account-button,.ce-icon-btn,#deleteAllBtn,#downloadAllBtn,#clipCardUpload) { height:var(--ui-back-size) !important; min-height:var(--ui-back-size) !important; }
 :root body[data-cf-theme] :is(.ce-tab,.ce-pill,.presets-filter-tab) { height:var(--ui-chip-height) !important; min-height:var(--ui-chip-height) !important; }
 :root body[data-cf-theme] .cf-select-trigger { height:var(--ui-input-height) !important; min-height:var(--ui-input-height) !important; }
+
+:root body[data-cf-theme] input[type=checkbox]:checked,:root body[data-cf-theme] input[type=range] { background:var(--palette-amber) !important; }
+:root body[data-cf-theme=light] .ui-theme-track { background:var(--palette-night); }
