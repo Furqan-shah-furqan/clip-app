@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-  <head>
+  <head><style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ClipFlow Studio</title>
@@ -9,8 +9,10 @@
     <link rel="stylesheet" href="dropdowns.css?v=design-2" />
     <link rel="stylesheet" href="hero.css?v=20261125-layout" />
     <link rel="stylesheet" href="/clipflow-input.css?v=20261125" />
-  <link rel="stylesheet" href="/customer.css"><script src="/customer.js" defer></script><link rel="stylesheet" href="/navigation.css"><script src="/navigation.js?v=theme-1" defer></script><link rel="stylesheet" href="/workspace-sidebar.css?v=design-2"><script src="/workspace-sidebar.js?v=design-2" defer></script><link rel="stylesheet" href="clip-input-card.css?v=card-3"><link rel="stylesheet" href="/theme-system.css?v=warm-1"><script src="/theme-system.js?v=warm-1" defer></script><link rel="stylesheet" href="/ui-kit.css?v=profile-connections-1">
+  <link rel="stylesheet" href="/customer.css"><script src="/customer.js" defer></script><link rel="stylesheet" href="/navigation.css"><script src="/navigation.js?v=theme-1" defer></script><link rel="stylesheet" href="/workspace-sidebar.css?v=design-2"><script src="/workspace-sidebar.js?v=design-2" defer></script><link rel="stylesheet" href="clip-input-card.css?v=card-3"><link rel="stylesheet" href="/theme-system.css?v=warm-1"><script src="/theme-system.js?v=motion-1" defer></script><link rel="stylesheet" href="/ui-kit.css?v=profile-connections-1">
 <script src="/ui-kit.js?v=design-2" defer></script>
+<link rel="stylesheet" href="/studio-motion.css?v=1">
+<script src="/studio-motion.js?v=1" defer></script>
 </head>
   <body class="home-page theme-dark">
     <!-- Ambient glowing lights matching captions page -->
@@ -136,10 +138,11 @@
         <div class="clip-card-pct"><span id="heroLoadingPercent">Ready</span></div>
       </div>
 
-      <div class="clip-card-loading" aria-hidden="true"><span style="animation-delay:-0.00s"></span><span style="animation-delay:-0.14s"></span><span style="animation-delay:-0.28s"></span><span style="animation-delay:-0.42s"></span><span style="animation-delay:-0.56s"></span><span style="animation-delay:-0.70s"></span><span style="animation-delay:-0.84s"></span><span style="animation-delay:-0.98s"></span><span style="animation-delay:-1.12s"></span><span style="animation-delay:-1.26s"></span><span style="animation-delay:-1.40s"></span><span style="animation-delay:-1.54s"></span><span style="animation-delay:-1.68s"></span><span style="animation-delay:-1.82s"></span><span style="animation-delay:-1.96s"></span></div>
+      <div class="clip-card-activity">
+        <p class="clip-card-stage clip-card-row" id="heroGenerationStage" role="status" aria-live="polite"><span>Add a video to get started</span></p>
+        <div class="clip-card-loading" aria-hidden="true"><span style="animation-delay:-0.00s"></span><span style="animation-delay:-0.14s"></span><span style="animation-delay:-0.28s"></span><span style="animation-delay:-0.42s"></span><span style="animation-delay:-0.56s"></span><span style="animation-delay:-0.70s"></span><span style="animation-delay:-0.84s"></span><span style="animation-delay:-0.98s"></span><span style="animation-delay:-1.12s"></span><span style="animation-delay:-1.26s"></span><span style="animation-delay:-1.40s"></span><span style="animation-delay:-1.54s"></span><span style="animation-delay:-1.68s"></span><span style="animation-delay:-1.82s"></span><span style="animation-delay:-1.96s"></span></div>
+      </div>
     </div>
-
-    <p class="clip-card-stage clip-card-row" id="heroGenerationStage" role="status" aria-live="polite">Add a video to get started</p>
 
     <div id="generationActionRow" class="clip-card-generate-row clip-card-row"><button type="button" class="clip-card-frame-btn" id="heroLoadingStatus" disabled>Frame Editor</button><button id="cancelGenerationBtn" type="button" class="cancel-generation-btn is-hidden" aria-label="Cancel clip generation">Cancel</button>
       <button id="smartClipBtn" class="clip-card-generate-btn" type="button">Generate clips</button>
@@ -689,8 +692,8 @@
     </div>
 
     <script src="captionClient.js?v=20260922"></script>
-    <script src="/generation-copy.js?v=1"></script><script src="app.js?v=toolbar-facecams-1"></script>
+    <script src="/generation-copy.js?v=2"></script><script src="app.js?v=motion-1"></script>
     <script src="dropdowns.js?v=design-2"></script>
-    <script src="hero.js?v=compact-card-1"></script>
+    <script src="hero.js?v=motion-1"></script>
   </body>
 </html>

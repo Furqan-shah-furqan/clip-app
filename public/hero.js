@@ -6,12 +6,14 @@
   const gauge = byId('heroLoadingGauge'), percent = byId('heroLoadingPercent');
   const arc = byId('heroLoadingArc'), status = byId('heroLoadingStatus');
   const generationStage = byId('heroGenerationStage');
+  const stageText = generationStage.firstElementChild;
   const video = byId('heroMediaVideo'), poster = byId('heroMediaPoster');
   const empty = byId('heroMediaEmpty'), thumb = byId('ytThumb');
   const generateButton = byId('smartClipBtn');
   const generateLabel = generateButton?.parentElement.querySelector('.text-overlay');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let displayed = 0, target = -1, frame = 0, objectUrl = '';
+  let incomingStage, outgoingStage;
   if (generateButton && generateLabel) {
     const syncGenerateLabel = () => { generateLabel.textContent = generateButton.textContent.trim() || 'Generate clips'; };
     new MutationObserver(syncGenerateLabel).observe(generateButton, { childList: true, characterData: true, subtree: true });
@@ -27,6 +29,32 @@
     percent.textContent = `${Math.round(value)}%`;
     if (arc) arc.style.strokeDasharray = `${231 * value / 100} 308`;
   }
+
+  function showStage(text, roll = false) {
+    if (stageText.textContent === text) return;
+    incomingStage?.cancel();
+    outgoingStage?.remove();
+    const previous = stageText.textContent;
+    stageText.textContent = text;
+    if (!roll || reduced.matches) return;
+
+    const timing = {duration: 280, easing: 'cubic-bezier(.23,1,.32,1)'};
+    incomingStage = stageText.animate([
+      {transform: 'translateY(90%)', opacity: 0},
+      {transform: 'translateY(0)', opacity: 1},
+    ], timing);
+    if (!previous) return;
+    const departing = document.createElement('span');
+    departing.textContent = previous;
+    departing.setAttribute('aria-hidden', 'true');
+    generationStage.append(departing);
+    outgoingStage = departing;
+    departing.animate([
+      {transform: 'translateY(0)', opacity: 1},
+      {transform: 'translateY(-90%)', opacity: 0},
+    ], timing).finished.then(() => departing.remove());
+  }
+
   function sync() {
     const isGenerating = Boolean(window.state?.isGenerating);
     const value = isGenerating ? Math.max(0, Math.min(100, parseFloat(byId('progressPercent').textContent) || 0)) : 0;
@@ -38,7 +66,7 @@
       percent.textContent = 'Ready';
       gauge.setAttribute('aria-valuenow', '0');
       status.textContent = 'Frame Editor';
-      generationStage.textContent = window.state?.uploadedProject ? '' : 'Add a video to get started';
+      showStage(window.state?.uploadedProject ? '' : 'Add a video to get started');
       status.disabled = !window.state?.uploadedProject;
       return;
     }
@@ -55,11 +83,7 @@
       frame = requestAnimationFrame(tick);
     }
     status.disabled = true;
-    const nextStage = byId('progressLabel').textContent.trim() || 'Analyzing your video';
-    if (generationStage.textContent !== nextStage) {
-      generationStage.textContent = nextStage;
-      if (!reduced.matches) generationStage.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:220,easing:'cubic-bezier(.23,1,.32,1)'});
-    }
+    showStage(byId('progressLabel').textContent.trim() || 'Analyzing the video…', true);
     const image = thumb.getAttribute('src');
     if (!objectUrl && image && thumb.style.display !== 'none') {
       if (poster.getAttribute('src') !== image) poster.src = image;

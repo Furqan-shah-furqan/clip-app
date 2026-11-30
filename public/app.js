@@ -383,8 +383,10 @@ const viewGenerate = document.getElementById("viewGenerate");
 const viewProjects = document.getElementById("viewProjects");
 const topProjectsCountBadge = document.getElementById("topProjectsCountBadge");
 
-function switchHomeView(viewName) {
+function switchHomeView(viewName, fade = false) {
   const isGen = viewName === "generate";
+  const incomingView = isGen ? viewGenerate : viewProjects;
+  const changed = !incomingView?.classList.contains("is-active");
   if (topTabGenerate) {
     topTabGenerate.classList.toggle("is-active", isGen);
     topTabGenerate.setAttribute("aria-selected", isGen ? "true" : "false");
@@ -404,10 +406,13 @@ function switchHomeView(viewName) {
       loadProjectHistory();
     }
   }
+  if (fade && changed && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    incomingView?.animate([{opacity: .35}, {opacity: 1}], {duration: 240, easing: "ease-out"});
+  }
 }
 
-topTabGenerate?.addEventListener("click", () => switchHomeView("generate"));
-topTabProjects?.addEventListener("click", () => switchHomeView("projects"));
+topTabGenerate?.addEventListener("click", event => switchHomeView("generate", event.detail > 0));
+topTabProjects?.addEventListener("click", event => switchHomeView("projects", event.detail > 0));
 
 // ─── DOM refs ─────────────────────────────────────────────────────────────────
 const videoInput = document.getElementById("videoInput");
