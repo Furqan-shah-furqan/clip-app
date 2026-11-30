@@ -17,6 +17,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 const { spawn } = require("child_process");
 const axios = require("axios");
 const { fetchFromYouTubeInfo } = require("./youtubeInfoDownload");
@@ -201,6 +202,7 @@ function validateCookieFile(filePath) {
  * Prioritizes explicit YOUTUBE_COOKIES_PATH, then Render secrets, then synchronized uploads.
  * Never logs cookie tokens or private credentials.
  */
+let writableCookieDir;
 function resolveYouTubeCookieFile() {
   const candidates = [
     process.env.YOUTUBE_COOKIES_PATH,
@@ -215,6 +217,17 @@ function resolveYouTubeCookieFile() {
   for (const candidate of candidates) {
     const check = validateCookieFile(candidate);
     if (check.valid) {
+      if (candidate.startsWith("/etc/secrets/")) {
+        // yt-dlp saves refreshed cookies; Render secret mounts are read-only.
+        try {
+          writableCookieDir ||= fs.mkdtempSync(path.join(os.tmpdir(), "clipflow-youtube-"));
+          const writablePath = path.join(writableCookieDir, "cookies.txt");
+          fs.writeFileSync(writablePath, fs.readFileSync(candidate), { mode: 0o600 });
+          return validateCookieFile(writablePath);
+        } catch {
+          return { valid: false, reason: "COOKIE_COPY_FAILED" };
+        }
+      }
       return check;
     }
   }
