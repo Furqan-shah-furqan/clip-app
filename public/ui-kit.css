@@ -192,3 +192,94 @@ body[data-cf-theme][data-input-mode=keyboard] *,body[data-cf-theme][data-input-m
 
 :root body[data-cf-theme] input[type=checkbox]:checked,:root body[data-cf-theme] input[type=range] { background:var(--palette-amber) !important; }
 :root body[data-cf-theme=light] .ui-theme-track { background:var(--palette-night); }
+
+/* Unslop pass 1: spacing. Keep page order and the monitor's viewport fit. */
+:root body[data-cf-theme] {
+  --ui-space-3: 16px;
+  --ui-space-4: 16px;
+  --ui-space-6: 24px;
+}
+:root body[data-cf-theme] .ui-public-header nav { gap: 16px; }
+:root body[data-cf-theme] :is(.workspace-sidebar nav, .creator-channel-actions, .creator-live-controls, .clip-card-generate-row) { gap: 8px; }
+:root body.home-page #viewGenerate.is-active { gap: 16px; }
+:root body.home-page #expectedOutputCard .created-clips-strip-head { top: 8px; left: 16px; }
+:root body.publish-page :is(.publish-workspace, .publish-col-left, .status-grid) { gap: 8px; }
+@media (max-width: 899px) {
+  :root body.home-page #viewGenerate.is-active { padding-top: 48px; }
+}
+
+/* Unslop pass 2: color. Let source and clip media carry their own colors. */
+:root body[data-cf-theme] :is(.cf-search-glow, .cf-search-dark-border, .cf-search-white, .cf-search-border, .cf-search-mask, .cf-search-pink-mask) { display: none !important; }
+:root body[data-cf-theme] :is(.clipflow-search, .cf-search-main) { filter: none !important; box-shadow: none !important; background: none !important; }
+:root body[data-cf-theme] :is(.hero-reference .cf-search-input, .creator-search .cf-search-input) { background: var(--ui-control-bg) !important; color: var(--ui-control-text) !important; }
+:root body[data-cf-theme] :is(input, textarea)::placeholder { color: var(--cf-muted); opacity: 1; }
+:root body[data-cf-theme] :is(a, button, input, textarea, summary, [tabindex]):focus-visible { outline-color: var(--ui-link) !important; }
+:root body[data-cf-theme] :is(.workspace-sidebar-link[aria-current=page], .cf-select-option[aria-selected=true], .source-preview-label, .live-badge, .ui-preview-tag) {
+  background: var(--ui-accent-soft);
+  color: var(--cf-ink) !important;
+}
+:root body[data-cf-theme] .workspace-sidebar-link[aria-current=page]::after { background: var(--ui-accent); }
+:root body[data-cf-theme] :is(input[type=checkbox]:checked, input[type=range], .ui-theme-track, .ce-tab.is-active, .ce-pill.is-active) { background: var(--ui-accent) !important; color: var(--ui-accent-ink) !important; }
+:root body[data-cf-theme=light] .ui-theme-track { background: var(--ui-border) !important; }
+:root body[data-cf-theme] .hero-reference:not([data-loading=true]) .clip-card-loading { visibility: hidden; }
+:root body[data-cf-theme] .hero-reference .clip-card-stage { color: var(--cf-muted); }
+:root body[data-cf-theme] #expectedOutputCard :is(.expected-output-kicker, .expected-output-title, .expected-output-subtitle) { color: var(--cf-ink); }
+:root body[data-cf-theme] :is(.public-document, .public-footer, .customer-card, .creator-channel-card) a:not([class]) { color: var(--ui-link); }
+
+/* Unslop pass 3: icons. Use a consistent optical size for navigation and headings. */
+:root body[data-cf-theme] :is(.workspace-sidebar-link, .workspace-sidebar-toggle, .workspace-sidebar-close, .ce-card-icon) svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+:root body[data-cf-theme] .ce-card-icon { display: inline-flex; color: var(--cf-muted); }
+
+/* Unslop pass 4: typography. Caption content keeps its own styling. */
+:root body[data-cf-theme] :is(h1, h2, h3, .ce-card-title, .public-brand) { line-height: 1.2; }
+:root body[data-cf-theme] :is(.creator-upload-meta, .creator-kicker, .eyebrow, .public-note, .workspace-sidebar-label) { color: var(--cf-muted) !important; }
+:root body[data-cf-theme] :is(.stat-card strong, .clip-card-pct, .expected-output-count) { font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+
+/* Unslop pass 5: depth. Use one border and shadow treatment on major cards. */
+:root body[data-cf-theme] :is(.hero-reference .clip-card-wrap, .hero-showcase, #expectedOutputCard, .creator-add-card, .creator-list-section, .ce-card, .stat-card, .publish-card, .public-hero, .public-document, .public-feature-grid article, .customer-card, .workspace-sidebar) {
+  outline: 1px solid var(--ui-border);
+  outline-offset: -1px;
+  box-shadow: var(--ui-card-shadow) !important;
+}
+:root body[data-cf-theme] :is(.workspace-sidebar-head, .creator-upload-list) { border-color: var(--ui-border); }
+
+/* Unslop pass 6: motion. A press gives feedback. Idle chrome stays still. */
+@media (hover: hover) and (pointer: fine) {
+  :root body[data-cf-theme] .workspace-sidebar-link:hover { background: var(--cf-raised); color: var(--cf-ink) !important; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root body[data-cf-theme] :is(.workspace-sidebar-link,.public-primary,.public-secondary) {
+    transition: background-color var(--ui-motion) var(--ui-ease), transform var(--ui-motion) var(--ui-ease);
+  }
+  :root body[data-cf-theme] :is(.public-primary,.public-secondary):active { transform: scale(.97); }
+}
+
+/* Media controls keep legible ink on the dark video surface in both themes. */
+:root body[data-cf-theme] :is(.selected-clip-card, .selected-clip-fallback) {
+  background: var(--cf-raised) !important;
+  box-shadow: none;
+}
+:root body[data-cf-theme] .selected-clip-media { box-shadow: none; }
+:root body[data-cf-theme] :is(#videoPlayOverlayBtn, #barPlayBtn, #qualityEnhancerBtn) {
+  background: var(--palette-ink);
+  color: var(--palette-cream) !important;
+}
+:root body[data-cf-theme] :is(#saveAndBackBtn, .hero-reference #smartClipBtn) {
+  background: var(--ui-accent) !important;
+  color: var(--ui-accent-ink) !important;
+}
+:root body.caption-editor-page[data-cf-theme] :is(#wordsPerRowGroup, #textTransformGroup) .ce-pill-opt {
+  background: var(--cf-raised) !important;
+  color: var(--cf-ink) !important;
+}
+:root body.caption-editor-page[data-cf-theme] :is(#wordsPerRowGroup, #textTransformGroup) .ce-pill-opt.is-active {
+  background: var(--ui-accent-soft) !important;
+}
+:root body[data-cf-theme] :is(.cf-icon-control, .source-preview-label) {
+  background: var(--ui-accent-soft) !important;
+  color: var(--cf-ink) !important;
+}

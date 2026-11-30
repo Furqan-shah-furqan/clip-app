@@ -4,8 +4,13 @@
   function sync() {
     if (syncing) return;
     syncing = true;
-    let dark = true;
-    try { dark = localStorage.getItem('clipflow-theme') !== 'light'; } catch {}
+    let dark = false;
+    try {
+      const saved = localStorage.getItem('clipflow-theme');
+      dark = saved === 'dark';
+      // Legacy page controls read the same preference when they initialize.
+      if (saved === null) localStorage.setItem('clipflow-theme', 'light');
+    } catch {}
     for (const node of [document.documentElement, document.body]) {
       node.classList.toggle('theme-dark', dark);
       node.classList.toggle('theme-light', !dark);
