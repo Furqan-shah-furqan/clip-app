@@ -1,6 +1,7 @@
 const prisma = require('../lib/prisma');
 const { lockCustomer } = require('../middleware/customerAuth');
 const { addPublishJob } = require('../queue/publishQueue');
+const { recordActivity } = require('./creatorActivityService');
 
 const SUPPORTED = ['YOUTUBE', 'INSTAGRAM'];
 const PENDING = ['DRAFT', 'QUEUED', 'RETRYING', 'FAILED'];
@@ -78,7 +79,10 @@ async function deliverAutoPosts(channelId) {
     const posts = await prisma.scheduledPost.findMany({ where: { creatorChannelId: channelId, status: 'QUEUED' },
       orderBy: { id: 'asc' }, take: 100, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}) });
     if (!posts.length) return;
-    for (const post of posts) await addPublishJob({ scheduledPostId: post.id, runAt: post.scheduledFor });
+    for (const post of posts) {
+      await addPublishJob({ scheduledPostId: post.id, runAt: post.scheduledFor });
+      await recordActivity(channelId, `${post.id}:queued`, 'Queued', `${post.platform} post scheduled`).catch(() => {});
+    }
     cursor = posts.at(-1).id;
   } while (cursor);
 }

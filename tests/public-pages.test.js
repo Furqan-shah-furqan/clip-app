@@ -1,7 +1,7 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const vm=require('node:vm');
 const root=path.resolve('.');
 test('guest homepage is public while studio, editor and publishing still require a customer',()=>{
- const source=fs.readFileSync('server/server.js','utf8');const start=source.indexOf('app.get(["/index.html", "/captions.html", "/publish.html", "/"]');const end=source.indexOf('app.use("/api",',start);let handler;
+ const source=fs.readFileSync('server/server.js','utf8');const start=source.indexOf('app.get(["/index.html"');const end=source.indexOf('app.use("/api",',start);let handler;
  const context={app:{get(paths,fn){handler=fn;}},customerAuth:{enabled:()=>true},rootDir:root,path,fs};vm.runInNewContext(source.slice(start,end),context);
  const response=()=>({set(){return this;},redirect(url){this.redirected=url;},sendFile(file){this.file=file;},send(html){this.html=html;}});
  const guest=response();handler({path:'/'},guest,()=>{});assert.equal(guest.file,path.join(root,'public/welcome.html'));assert.equal(guest.redirected,undefined);

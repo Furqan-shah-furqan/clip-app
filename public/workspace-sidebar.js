@@ -1,5 +1,6 @@
 (() => {
-  const header = document.querySelector(".home-topbar-left, .creator-topbar-left");
+  if (['welcome.html','support.html','terms.html','privacy.html','data-deletion.html'].includes(location.pathname.split('/').pop())) return;
+  const header = document.querySelector(".home-topbar-left, .creator-topbar-left, .ce-topbar-left, .topbar-left, body > header") || document.body;
   if (!header || document.getElementById("workspaceSidebar")) return;
 
   const icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
@@ -29,6 +30,8 @@
     ["/captions.html", "Caption editor", "<path d='M4 5h16v11H9l-5 4z'/><path d='M8 9h8M8 12h5'/>"],
     ["/publish.html", "Publishing", "<path d='M4 12h15M13 6l6 6-6 6'/><path d='M4 5v14'/>"],
   ];
+  items.push(['/profile.html', 'Account', "<circle cx='12' cy='8' r='4'/><path d='M5 21v-2a7 7 0 0 1 14 0v2'/>"]);
+  items.push(['/settings.html', 'Settings', "<circle cx='12' cy='12' r='4'/><path d='M12 3v2M12 19v2M3 12h2M19 12h2'/>"]);
   const nav = document.createElement("nav");
   nav.setAttribute("aria-label", "ClipFlow pages");
   for (const [href, label, path] of items) {

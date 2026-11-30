@@ -61,7 +61,7 @@ test('four moments reuse one fallback source and retain original timestamps', as
   assert.equal(attempts,1); assert.equal(downloads,1); assert.equal(fallbackMessages,1);
   assert.deepEqual(rendered.map(x=>x.startTime),[91,108,49,74]);
   assert.ok(rendered.every(x=>x.endTime-x.startTime===30));
-  assert.deepEqual(cleaned,['/tmp/quota-job/quota_fallback_source.mp4']);
+  assert.deepEqual(cleaned,[path.join('/tmp/quota-job','quota_fallback_source.mp4')]);
 });
 
 test('successful trim and rendering errors do not trigger a full download', async () => {
