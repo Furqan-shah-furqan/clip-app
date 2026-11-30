@@ -158,6 +158,9 @@
     const liveText = !channel.active ? "Monitoring paused" : !channel.liveClippingEnabled ? "Live clipping disabled"
       : ({ LIVE: "Live now · sampling short sections", UPCOMING: "Scheduled · waiting to start", ENDED: "Stream ended", ERROR: "Live check needs attention" })[channel.liveStatus] || "Waiting for a live stream";
     liveControls.append(liveToggle, make("span", "creator-upload-meta", liveText));
+    const check = make('button', 'creator-action', 'Check live now'); check.type = 'button'; check.dataset.action = 'check-live'; check.dataset.channelId = channel.id;
+    check.disabled = !channel.active || !channel.liveClippingEnabled; liveControls.append(check);
+    if (channel.lastLiveCheckAt) liveControls.append(make('span','creator-upload-meta', `Last check: ${dateLabel(channel.lastLiveCheckAt)}`));
     card.append(liveControls);
     if (channel.liveError && channel.liveClippingEnabled) card.append(make("p", "creator-channel-error", channel.liveError));
     const automation = make('details', 'creator-auto-settings');
@@ -197,16 +200,32 @@
     const publishing = make('a', 'creator-action', 'Accounts & posting history'); publishing.href = '/publish.html';
     autoActions.append(save, publishing); autoForm.append(autoActions);
     automation.append(autoForm); card.append(automation);
+    const test = make('details','creator-test'); test.append(make('summary','','Test with a video'));
+    const testForm = make('form','creator-test-form'); testForm.dataset.testChannel = channel.id;
+    const testInput = make('input'); testInput.type = 'url'; testInput.name = 'url'; testInput.required = true;
+    testInput.placeholder = 'Video URL from this creator'; testInput.setAttribute('aria-label',`Test video URL for ${channel.title}`);
+    const testButton = make('button','creator-primary','Run test'); testButton.type = 'submit';
+    testForm.append(testInput,testButton,make('p','creator-upload-meta','Tests a 60-second excerpt and generates one clip. Saved auto-posting settings apply.'));
+    test.append(testForm); card.append(test);
     if (channel.autoPostError) card.append(make('p', 'creator-channel-error', channel.autoPostError));
 
     if (channel.lastError) card.append(make("p", "creator-channel-error", channel.lastError));
     const activity = make("div", "creator-upload-list");
     const uploadsHeading = make("h3", "creator-upload-heading");
     uploadsHeading.append(make("span", "", channel.liveClippingEnabled ? "Recent activity" : "Recent new uploads"));
-    const uploadCount = make("span", "creator-upload-count", String(channel.videos.length));
-    uploadCount.setAttribute("aria-label", `${channel.videos.length} recent uploads`);
+    const activityCount = channel.videos.length + (channel.activity?.length || 0);
+    const uploadCount = make("span", "creator-upload-count", String(activityCount));
+    uploadCount.setAttribute("aria-label", `${activityCount} recent activity entries`);
     uploadsHeading.append(uploadCount);
     activity.append(uploadsHeading);
+    for (const event of channel.activity || []) {
+      const entry = make('div','creator-activity-event');
+      entry.append(make('strong','',event.stage),make('span','',event.message),make('time','',dateLabel(event.createdAt)));
+      if (event.url && /^https:\/\/(www\.)?(youtube\.com|instagram\.com)\//.test(event.url)) {
+        const link=make('a','','View post');link.href=event.url;link.target='_blank';link.rel='noopener noreferrer';entry.append(link);
+      }
+      activity.append(entry);
+    }
     if (channel.videos.length) channel.videos.forEach(video => {
       video.creatorChannelId = channel.id;
       const row = renderUpload(video);
@@ -215,12 +234,13 @@
         posting.append(make('span', '', `${post.platform === 'YOUTUBE' ? 'YouTube' : 'Instagram'} · ${post.status.toLowerCase()} · ${dateLabel(post.scheduledFor)}`));
         if (post.errorMessage) posting.append(make('span', 'creator-channel-error', post.errorMessage));
         const link = make('a', '', post.status === 'PUBLISHED' && post.platform === 'YOUTUBE' ? 'View post' : 'Manage post');
-        link.href = post.status === 'PUBLISHED' && post.platform === 'YOUTUBE' && /^[\w-]{11}$/.test(post.platformPostId || '') ? `https://www.youtube.com/watch?v=${post.platformPostId}` : '/publish.html';
+        link.href = post.platformPostUrl && /^https:\/\/(www\.)?(youtube\.com|instagram\.com)\//.test(post.platformPostUrl) ? post.platformPostUrl : post.status === 'PUBLISHED' && post.platform === 'YOUTUBE' && /^[\w-]{11}$/.test(post.platformPostId || '') ? `https://www.youtube.com/watch?v=${post.platformPostId}` : '/publish.html';
+        if (post.platformPostUrl) link.textContent = 'View post';
         posting.append(link); row.append(posting);
       }
       activity.append(row);
     });
-    else activity.append(make("div", "creator-empty", channel.active ? "Waiting for the next upload" : "Monitoring is paused"));
+    else if (!channel.activity?.length) activity.append(make("div", "creator-empty", 'No activity yet. Start monitoring to see clips here.'));
     card.append(activity);
     return card;
   };
@@ -275,6 +295,12 @@
   });
   document.getElementById("refreshCreators").addEventListener("click", load);
   list.addEventListener('submit', async event => {
+    const testForm = event.target.closest('form[data-test-channel]');
+    if (testForm) {
+      event.preventDefault(); const button=testForm.querySelector('button'); button.disabled=true;
+      try { const data=await request(`/api/creators/${encodeURIComponent(testForm.dataset.testChannel)}/test`,{method:'POST',body:JSON.stringify({url:testForm.elements.url.value})}); status.textContent=data.message; await load(); }
+      catch(error){showError(error.message);button.disabled=false;} return;
+    }
     const autoForm = event.target.closest('form[data-auto-channel]');
     if (!autoForm) return;
     event.preventDefault();
@@ -298,6 +324,7 @@
     try {
       if (action === "toggle") await request(`/api/creators/${encodeURIComponent(channelId)}`, { method: "PATCH", body: JSON.stringify({ active: active !== "true" }) });
       if (action === "toggle-live") await request(`/api/creators/${encodeURIComponent(channelId)}/live`, { method: "PATCH", body: JSON.stringify({ enabled: active !== "true" }) });
+      if (action === 'check-live') await request(`/api/creators/${encodeURIComponent(channelId)}/check-live`, { method:'POST',body:'{}' });
       if (action === "retry-connection") await request(`/api/creators/${encodeURIComponent(channelId)}/retry-connection`, { method: "POST", body: "{}" });
       if (action === "remove") {
         if (!window.confirm("Remove this creator and stop monitoring new uploads?")) { button.disabled = false; return; }

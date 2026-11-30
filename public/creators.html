@@ -8,27 +8,18 @@
     <link rel="stylesheet" href="/customer.css" />
     <link rel="stylesheet" href="/creator-monitor.css?v=part3-auto-post-1" />
     <link rel="stylesheet" href="/clipflow-input.css?v=20261125" />
-    <link rel="stylesheet" href="/workspace-sidebar.css?v=20261125" />
+    <link rel="stylesheet" href="/workspace-sidebar.css?v=design-2" />
     <script src="/customer.js" defer></script>
     <script src="/public-site.js" defer></script>
-    <script src="/workspace-sidebar.js?v=2" defer></script>
+    <script src="/workspace-sidebar.js?v=design-2" defer></script>
     <script src="/creator-monitor.js?v=part3-auto-post-1" defer></script>
-  <link rel="stylesheet" href="/theme-system.css?v=1"><script src="/theme-system.js?v=1" defer></script></head>
+  <link rel="stylesheet" href="/theme-system.css?v=design-2"><script src="/theme-system.js?v=design-2" defer></script><link rel="stylesheet" href="/dropdowns.css?v=design-2">
+<link rel="stylesheet" href="/ui-kit.css?v=design-2">
+<script src="/dropdowns.js?v=design-2" defer></script>
+<script src="/ui-kit.js?v=design-2" defer></script>
+</head>
   <body class="customer-page creator-monitor-page">
-    <header class="creator-topbar">
-      <div class="creator-topbar-left">
-        <a class="creator-brand" href="/" aria-label="ClipFlow home">
-          <span class="creator-brand-mark">CF</span>
-          <span>ClipFlow <small>STUDIO</small></span>
-        </a>
-      </div>
-      <div class="creator-topbar-actions"><a class="creator-home-link" href="#recentUploads">Recent new uploads</a>
-        <a class="creator-home-link" href="/">Studio</a>
-        <button id="publicThemeButton" type="button" role="switch" aria-checked="true" aria-label="Dark mode">Night mode</button>
-      </div>
-    </header>
-
-    <main id="main" class="creator-main">
+<main id="main" class="creator-main">
 
 
       <section class="creator-add-card" aria-labelledby="addCreatorTitle">
@@ -55,9 +46,9 @@
               <span class="cf-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg></span>
             </div>
           </div>
-          <button class="creator-primary" id="addCreatorButton" type="submit">Start monitoring</button>
+          <div class="creator-add-actions"><label class="creator-live-option"><input type="checkbox" id="creatorLiveEnabled" /> Also clip while this creator is live</label><button class="creator-primary" id="addCreatorButton" type="submit">Start monitoring</button></div>
         </form>
-        <label class="creator-live-option"><input type="checkbox" id="creatorLiveEnabled" /> Also clip while this creator is live</label>
+
         <p class="creator-form-note">Channel links, @handles, and public video links work. Existing videos are skipped; only new uploads start clipping.</p>
         <p class="creator-setup" id="creatorSetup" role="status" hidden></p>
         <p class="creator-status" id="creatorStatus" role="status" aria-live="polite"></p>
