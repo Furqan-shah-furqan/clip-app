@@ -146,12 +146,12 @@ html:not(.theme-dark) .creator-brand-mark { background: #20211f; color: #fff; }
 .creator-auto-settings { margin:0 16px 12px; font-size:12px; color:var(--customer-text); }
 .creator-auto-settings summary { cursor:pointer; padding:9px 0; font-weight:600; }
 .creator-auto-form { display:grid; gap:12px; padding:10px 0; }
-.creator-auto-check { display:flex; gap:8px; align-items:center; overflow-wrap:anywhere; }
-.creator-auto-check input { width:18px; height:18px; flex-shrink:0; accent-color:#b39945; }
+.creator-auto-form .creator-auto-check { display:flex; gap:8px; align-items:center; overflow-wrap:anywhere; margin:0; }
+.creator-auto-check input { width:18px; height:18px; min-height:18px; padding:0; margin:0; flex-shrink:0; accent-color:#b39945; }
 .creator-auto-targets { display:grid; gap:8px; margin:0; padding:0; border:0; }
 .creator-auto-targets legend { padding:0 0 8px; }
 .creator-auto-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-.creator-auto-fields label { display:grid; gap:6px; }
+.creator-auto-fields label { display:grid; gap:6px; margin:0; }
 .creator-auto-fields select { width:100%; min-width:0; padding:8px; border-radius:10px; background:var(--customer-bg,#111); color:var(--customer-text); }
 .creator-auto-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .creator-auto-actions a { text-decoration:none; color:inherit; }
