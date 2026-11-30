@@ -107,8 +107,13 @@ test('bounded recorder produces playable video of the requested duration', async
     const made = spawnSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:d=4:r=10', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-threads', '1', '-c:a', 'aac', source], { encoding: 'utf8' });
     assert.equal(made.status, 0, made.stderr);
     await captureStream({ inputUrl: source, audioUrl: source, outputPath, durationSec: 2 });
-    const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', outputPath], { encoding: 'utf8' });
-    assert.equal(probe.status, 0, probe.stderr); assert.ok(Math.abs(Number(probe.stdout) - 2) < .2);
+    const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_name,width,height', '-of', 'json', outputPath], { encoding: 'utf8' });
+    assert.equal(probe.status, 0, probe.stderr);
+    const info = JSON.parse(probe.stdout);
+    // Stream copying can retain up to two reordered frames beyond the requested endpoint.
+    assert.ok(Math.abs(Number(info.format.duration) - 2) <= .25);
+    assert.equal(info.streams.find(stream => stream.width)?.width, 320);
+    assert.ok(info.streams.some(stream => stream.codec_name === 'aac'));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
