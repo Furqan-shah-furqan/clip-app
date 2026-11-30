@@ -38,7 +38,7 @@
       percent.textContent = 'Ready';
       gauge.setAttribute('aria-valuenow', '0');
       status.textContent = 'Frame Editor';
-      generationStage.textContent = window.state?.uploadedProject ? 'Ready to frame your clip' : 'Add a video to get started';
+      generationStage.textContent = window.state?.uploadedProject ? '' : 'Add a video to get started';
       status.disabled = !window.state?.uploadedProject;
       return;
     }
