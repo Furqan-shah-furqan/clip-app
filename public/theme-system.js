@@ -11,12 +11,20 @@
       node.classList.toggle('theme-light', !dark);
       if (node.dataset.cfTheme !== (dark ? 'dark' : 'light')) node.dataset.cfTheme = dark ? 'dark' : 'light';
     }
+    for (const button of document.querySelectorAll('#themeSwitchBtn,#themeButton,#publicThemeButton,[data-ui-theme]')) {
+      button.classList.add('ui-theme-toggle'); button.setAttribute('role','switch'); button.setAttribute('aria-checked',String(dark)); button.setAttribute('aria-label','Night mode');
+      button.innerHTML = `<span class="ui-theme-track" aria-hidden="true"></span><span>${dark ? 'Night mode' : 'Day mode'}</span>`;
+    }
     syncing = false;
   }
   sync();
-  // Existing page handlers own toggles; synchronize their result after they run.
+  // One capture handler owns the preference, avoiding duplicate legacy page toggles.
   document.addEventListener('click', event => {
-    if (event.target.closest('#themeSwitchBtn,#themeButton,#publicThemeButton')) queueMicrotask(sync);
-  });
+    if (!event.target.closest('#themeSwitchBtn,#themeButton,#publicThemeButton,[data-ui-theme]')) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    try { localStorage.setItem('clipflow-theme',document.body.dataset.cfTheme === 'dark' ? 'light' : 'dark'); } catch {}
+    sync();
+  }, true);
+  document.addEventListener('clipflow-theme-sync',sync);
   addEventListener('storage', event => { if (event.key === 'clipflow-theme') sync(); });
 })();
