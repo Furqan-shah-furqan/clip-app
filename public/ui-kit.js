@@ -20,6 +20,8 @@
     const fallback=sidebar.querySelector('[data-ui-theme]');
     if(sidebar.querySelector('#themeSwitchBtn,#themeButton,#publicThemeButton')) fallback?.remove();
   }
+  document.addEventListener('keydown', () => { document.body.dataset.inputMode = 'keyboard'; }, true);
+  document.addEventListener('pointerdown', () => { document.body.dataset.inputMode = 'pointer'; }, true);
   const processed = new WeakSet();
   function decorate() {
     for (const button of document.querySelectorAll('button')) {
