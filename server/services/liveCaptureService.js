@@ -104,8 +104,9 @@ function captureStream({ inputUrl, audioUrl, outputPath, durationSec, isCancelle
     const child = spawn(getFfmpegPath(), ["-hide_banner", "-loglevel", "error", "-y",
       "-rw_timeout", "20000000", "-i", inputUrl,
       ...(audioUrl ? ["-rw_timeout", "20000000", "-i", audioUrl] : []),
-      "-t", String(durationSec), "-map", "0:v:0", "-map", audioUrl ? "1:a:0" : "0:a:0?", "-vf", "scale=-2:720",
-      "-c:v", "libx264", "-preset", "veryfast", "-threads", "1", "-crf", "26",
+      "-t", String(durationSec), "-map", "0:v:0", "-map", audioUrl ? "1:a:0" : "0:a:0?",
+      // Preserve the source while recording; the clipping pipeline scales and encodes the output once.
+      "-c:v", "copy", "-threads", "1",
       "-c:a", "aac", "-movflags", "+faststart", outputPath,
     ], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
     let settled = false, checking = false;
