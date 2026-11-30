@@ -1,0 +1,198 @@
+/* Caption Editor controls use their own compact sizes after the shared UI kit. */
+:root body.caption-editor-page[data-cf-theme] {
+  --ce-circle-size: 30px;
+  --ce-dropdown-height: 19.2px;
+  --ce-option-height: 18px;
+  --ce-track-height: 4px;
+  --ce-thumb-size: 12px;
+}
+
+:root body.caption-editor-page[data-cf-theme] :is(
+  .ce-card, .ce-card button, .ce-card input, .ce-card select,
+  .ce-pill-group, .cf-select-menu, .cf-select-menu-title, .preset-gallery-card,
+  #qualityEnhancerBtn, #videoPlayOverlayBtn, #barPlayBtn, #videoScrubberTrack
+) {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+:root body.caption-editor-page[data-cf-theme] #controlsWorkspace > .ce-card {
+  padding: 7px !important;
+  outline: 0;
+  font-size: 10.8px;
+  gap: 1.8px !important;
+}
+
+:root body.caption-editor-page[data-cf-theme] #controlsWorkspace :is(.ce-card-title, .ce-label, .ce-val-tag, .ce-field-label) {
+  font-size: 10.8px !important;
+}
+:root body.caption-editor-page[data-cf-theme] #controlsWorkspace .ce-field-row {
+  gap: 3.6px !important;
+}
+
+:root body.caption-editor-page[data-cf-theme] .cf-select-trigger {
+  height: var(--ce-dropdown-height) !important;
+  min-height: var(--ce-dropdown-height) !important;
+  padding: 0 8px !important;
+  font-size: 10.8px !important;
+  line-height: 1.2;
+  border-radius: 6px !important;
+  background: var(--cf-raised) !important;
+}
+:root body.caption-editor-page[data-cf-theme] .cf-select-trigger::after {
+  width: 5px;
+  height: 5px;
+}
+:root body.caption-editor-page[data-cf-theme] .cf-select-option {
+  min-height: var(--ce-option-height);
+  padding: 2px 8px;
+  line-height: 14px;
+  font-size: 11px;
+  border-radius: 4px;
+}
+
+:root body.caption-editor-page[data-cf-theme] #controlsWorkspace :is(
+  #wordsPerRowGroup, #textTransformGroup, .ce-placement-presets, .ce-align-buttons
+) {
+  background: transparent !important;
+  padding: 0 !important;
+  gap: 4px;
+}
+:root body.caption-editor-page[data-cf-theme] #controlsWorkspace .ce-pill-group .ce-pill-opt {
+  height: var(--ce-option-height) !important;
+  min-height: var(--ce-option-height) !important;
+  padding: 0 4px !important;
+  line-height: 1.2;
+  border-radius: 6px !important;
+  background: var(--cf-raised) !important;
+}
+:root body.caption-editor-page[data-cf-theme] #controlsWorkspace .ce-pill-group .ce-pill-opt.is-active {
+  background: var(--ui-accent-soft) !important;
+}
+
+:root body.caption-editor-page[data-cf-theme] :is(
+  #positionBtns button, .ce-align-buttons button, .ce-card .color-swatch-btn,
+  .ce-card input[type="color"], #qualityEnhancerBtn, #videoPlayOverlayBtn, #barPlayBtn
+) {
+  box-sizing: border-box;
+  width: var(--ce-circle-size) !important;
+  min-width: var(--ce-circle-size) !important;
+  max-width: var(--ce-circle-size) !important;
+  height: var(--ce-circle-size) !important;
+  min-height: var(--ce-circle-size) !important;
+  max-height: var(--ce-circle-size) !important;
+  flex: 0 0 var(--ce-circle-size) !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+}
+:root body.caption-editor-page[data-cf-theme] :is(#positionBtns button, .ce-align-buttons button) {
+  display: grid;
+  place-items: center;
+  background: var(--cf-raised) !important;
+  color: var(--cf-ink) !important;
+}
+:root body.caption-editor-page[data-cf-theme] :is(#positionBtns button.active, .ce-align-buttons button[aria-pressed="true"]) {
+  background: var(--ui-accent) !important;
+  color: var(--ui-accent-ink) !important;
+}
+:root body.caption-editor-page[data-cf-theme] .ce-card .color-swatch-btn { transform: none !important; }
+:root body.caption-editor-page[data-cf-theme] .ce-card .color-swatch-btn.active::after {
+  content: '✓';
+  color: white;
+  text-shadow: 0 1px 2px black, 0 0 3px black;
+}
+:root body.caption-editor-page[data-cf-theme] .ce-card input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+:root body.caption-editor-page[data-cf-theme] .ce-card input[type="color"]::-webkit-color-swatch {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+}
+:root body.caption-editor-page[data-cf-theme] .ce-card input[type="color"]::-moz-color-swatch {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+}
+
+:root body.caption-editor-page[data-cf-theme] #cardPresets :is(.preset-card, .preset-swatch) {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+:root body.caption-editor-page[data-cf-theme] #cardPresets .preset-card {
+  gap: 2px;
+  padding: 4px !important;
+}
+:root body.caption-editor-page[data-cf-theme] #cardPresets .preset-swatch {
+  width: 100%;
+  min-height: 0;
+}
+:root body.caption-editor-page[data-cf-theme] .preset-card-stage {
+  display: grid;
+  place-items: center;
+}
+
+:root body.caption-editor-page[data-cf-theme] :is(.ce-range, #videoScrubberTrack) {
+  height: 16px !important;
+  min-height: 16px !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+:root body.caption-editor-page[data-cf-theme] :is(.ce-range, #videoScrubberTrack)::-webkit-slider-runnable-track {
+  height: var(--ce-track-height) !important;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-border) !important;
+}
+:root body.caption-editor-page[data-cf-theme] :is(.ce-range, #videoScrubberTrack)::-moz-range-track {
+  height: var(--ce-track-height) !important;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-border) !important;
+}
+:root body.caption-editor-page[data-cf-theme] #videoScrubberTrack::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--ui-accent) var(--seek-progress, 0%), var(--ui-border) var(--seek-progress, 0%)) !important;
+}
+:root body.caption-editor-page[data-cf-theme] #videoScrubberTrack::-moz-range-track {
+  background: linear-gradient(90deg, var(--ui-accent) var(--seek-progress, 0%), var(--ui-border) var(--seek-progress, 0%)) !important;
+}
+:root body.caption-editor-page[data-cf-theme] :is(.ce-range, #videoScrubberTrack)::-webkit-slider-thumb {
+  width: var(--ce-thumb-size) !important;
+  height: var(--ce-thumb-size) !important;
+  margin-top: calc((var(--ce-track-height) - var(--ce-thumb-size)) / 2) !important;
+  border: 0 !important;
+  border-radius: 50%;
+}
+:root body.caption-editor-page[data-cf-theme] :is(.ce-range, #videoScrubberTrack)::-moz-range-thumb {
+  width: var(--ce-thumb-size) !important;
+  height: var(--ce-thumb-size) !important;
+  border: 0 !important;
+  border-radius: 50%;
+}
+
+:root body.caption-editor-page[data-cf-theme] :is(#qualityEnhancerBtn, #videoPlayOverlayBtn, #barPlayBtn) {
+  color: var(--palette-cream) !important;
+}
+:root body.caption-editor-page[data-cf-theme] :is(#videoPlayOverlayBtn, #barPlayBtn) svg {
+  width: 14px;
+  height: 14px;
+}
+
+:root body.caption-editor-page[data-cf-theme] .cf-select-option[aria-selected="true"] {
+  background: var(--ui-accent-soft);
+  color: var(--cf-ink);
+}
+:root body.caption-editor-page[data-cf-theme] #controlsWorkspace .ce-card-head { margin-bottom: 2.7px !important; }
+:root body.caption-editor-page[data-cf-theme] #controlsWorkspace :is(.ce-color-block, .ce-shadow-block) { padding: 6.3px !important; }
+:root body.caption-editor-page[data-cf-theme] #controlsWorkspace .ce-btn {
+  height: 39.6px !important;
+  min-height: 39.6px !important;
+}
+:root body.caption-editor-page[data-cf-theme] #cardPresets .presets-grid { grid-auto-rows: 81px !important; }
+:root body.caption-editor-page[data-cf-theme] #cardPresets .preset-card {
+  height: 81px !important;
+  min-height: 81px !important;
+  max-height: 81px !important;
+}
+:root body.caption-editor-page[data-cf-theme] #cardPresets .preset-swatch { font-size: 14.4px !important; }
