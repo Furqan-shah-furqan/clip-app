@@ -18,7 +18,7 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   filter: blur(3px);
 }
 .cf-search-input {
-  background-color: #010201;
+  background-color: var(--palette-ink);
   border: none;
 
   width: 301px;
@@ -34,7 +34,7 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   justify-content: center;
 }
 .cf-search-input::placeholder {
-  color: #c0b9c0;
+  color:var(--cf-ink);
 }
 
 .cf-search-input:focus {
@@ -59,7 +59,7 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   width: 30px;
   height: 20px;
   position: absolute;
-  background: #cf30aa;
+  background: var(--palette-orchid);
   top: 10px;
   left: 5px;
   filter: blur(20px);
@@ -93,12 +93,12 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   background-position: 0 0;
   filter: brightness(1.4);
   background-image: conic-gradient(
-    rgba(0, 0, 0, 0) 0%,
-    #a099d8,
-    rgba(0, 0, 0, 0) 8%,
-    rgba(0, 0, 0, 0) 50%,
-    #dfa2da,
-    rgba(0, 0, 0, 0) 58%
+    color-mix(in srgb,var(--palette-ink) 0%,transparent) 0%,
+    var(--palette-iris),
+    color-mix(in srgb,var(--palette-ink) 0%,transparent) 8%,
+    color-mix(in srgb,var(--palette-ink) 0%,transparent) 50%,
+    var(--palette-orchid),
+    color-mix(in srgb,var(--palette-ink) 0%,transparent) 58%
   );
 
   transition: all 2s;
@@ -123,12 +123,12 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   background-repeat: no-repeat;
   background-position: 0 0;
   background-image: conic-gradient(
-    #1c191c,
-    #402fb5 5%,
-    #1c191c 14%,
-    #1c191c 50%,
-    #cf30aa 60%,
-    #1c191c 64%
+    var(--palette-ink),
+    var(--palette-iris) 5%,
+    var(--palette-ink) 14%,
+    var(--palette-ink) 50%,
+    var(--palette-orchid) 60%,
+    var(--palette-ink) 64%
   );
 
   transition: all 2s;
@@ -150,12 +150,12 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   background-repeat: no-repeat;
   background-position: 0 0;
   background-image: conic-gradient(
-    rgba(0, 0, 0, 0),
-    #18116a,
-    rgba(0, 0, 0, 0) 10%,
-    rgba(0, 0, 0, 0) 50%,
-    #6e1b60,
-    rgba(0, 0, 0, 0) 60%
+    color-mix(in srgb,var(--palette-ink) 0%,transparent),
+    var(--palette-iris),
+    color-mix(in srgb,var(--palette-ink) 0%,transparent) 10%,
+    color-mix(in srgb,var(--palette-ink) 0%,transparent) 50%,
+    var(--palette-iris),
+    color-mix(in srgb,var(--palette-ink) 0%,transparent) 60%
   );
   transition: all 2s;
 }
@@ -223,12 +223,12 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   background-position: 0 0;
 
   background-image: conic-gradient(
-    #000,
-    #402fb5 5%,
-    #000 38%,
-    #000 50%,
-    #cf30aa 60%,
-    #000 87%
+    var(--palette-ink),
+    var(--palette-iris) 5%,
+    var(--palette-ink) 38%,
+    var(--palette-ink) 50%,
+    var(--palette-orchid) 60%,
+    var(--palette-ink) 87%
   );
 
 
@@ -278,7 +278,7 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   overflow: hidden;
 
   border-radius: 10px;
-  background: linear-gradient(180deg, #161329, black, #1d1b4b);
+  background: linear-gradient(180deg, var(--palette-ink), black, var(--palette-iris));
   border: 1px solid transparent;
 }
 .cf-search-filter-border {
@@ -305,12 +305,12 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   background-position: 0 0;
   filter: brightness(1.35);
   background-image: conic-gradient(
-    rgba(0, 0, 0, 0),
-    #3d3a4f,
-    rgba(0, 0, 0, 0) 50%,
-    rgba(0, 0, 0, 0) 50%,
-    #3d3a4f,
-    rgba(0, 0, 0, 0) 100%
+    color-mix(in srgb,var(--palette-ink) 0%,transparent),
+    var(--palette-night),
+    color-mix(in srgb,var(--palette-ink) 0%,transparent) 50%,
+    color-mix(in srgb,var(--palette-ink) 0%,transparent) 50%,
+    var(--palette-night),
+    color-mix(in srgb,var(--palette-ink) 0%,transparent) 100%
   );
   animation: cf-input-rotate 4s linear infinite;
 }
@@ -326,9 +326,9 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
 .clipflow-search { position:relative; isolation:isolate; width:100%; min-width:0; height:56px; }
 .clipflow-search > :is(.cf-search-white,.cf-search-border,.cf-search-dark-border,.cf-search-glow) { max-width:none; width:100%; pointer-events:none; }
 .cf-search-main { width:100%; min-width:0; }
-.cf-search-input { width:100% !important; box-sizing:border-box; margin:0 !important; padding:0 48px !important; background:#010201 !important; color:white !important; height:56px !important; border:0 !important; }
+.cf-search-input { width:100% !important; box-sizing:border-box; margin:0 !important; padding:0 48px !important; background:var(--palette-ink) !important; color:white !important; height:56px !important; border:0 !important; }
 .cf-search-icon { pointer-events:none; }
 .cf-search-icon svg { width:24px;height:24px; }
-.cf-search-main:focus-within { outline:2px solid #a099d8; outline-offset:3px; border-radius:12px; }
-input:is([type=text],[type=url],[type=email],[type=password]):not(.cf-search-input),textarea { border:1px solid #a099d8 !important; border-radius:12px; background:#010201; color:white; box-shadow:-2px 0 8px #402fb550,2px 0 8px #cf30aa40; }
+.cf-search-main:focus-within { outline:2px solid var(--palette-iris); outline-offset:3px; border-radius:12px; }
+input:is([type=text],[type=url],[type=email],[type=password]):not(.cf-search-input),textarea { border:1px solid var(--palette-iris) !important; border-radius:12px; background:var(--palette-ink); color:white; box-shadow:-2px 0 8px color-mix(in srgb,var(--palette-iris) 31.37%,transparent),2px 0 8px color-mix(in srgb,var(--palette-orchid) 25.10%,transparent); }
 @media(prefers-reduced-motion:reduce) { .clipflow-search *,.clipflow-search *::before { animation:none !important; transition:none !important; } }

@@ -36,7 +36,7 @@ test('layered export keeps every word and selects bundled fonts in libass', {
       const file = path.join(dir, 'caption.ass');
       fs.writeFileSync(file, ass);
       const result = spawnSync('ffmpeg', ['-hide_banner','-f','lavfi','-i','color=s=320x568:d=0.5',
-        '-vf',`ass='${file}':fontsdir='${path.resolve(__dirname,'../public/fonts')}'`,
+        '-vf',`ass='${file.replace(/\\/g,'/').replace(/:/g,'\\:')}':fontsdir='${path.resolve(__dirname,'../public/fonts').replace(/\\/g,'/').replace(/:/g,'\\:')}'`,
         '-frames:v','1','-f','null','-'], {encoding:'utf8'});
       assert.equal(result.status, 0, result.stderr);
       for (const family of [preset.style.fontFamily, preset.style.heroFontFamily]) {
