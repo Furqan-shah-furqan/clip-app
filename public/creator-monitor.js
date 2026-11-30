@@ -8,6 +8,7 @@
   const list = document.getElementById("creatorList");
   const count = document.getElementById("creatorCount");
   let channels = [];
+  let accounts = [];
   let page = 0;
   document.getElementById("creatorPrev").onclick = () => { page = Math.max(0, page - 1); draw(); };
   document.getElementById("creatorNext").onclick = () => { page = Math.min(channels.length - 1, page + 1); draw(); };
@@ -159,6 +160,44 @@
     liveControls.append(liveToggle, make("span", "creator-upload-meta", liveText));
     card.append(liveControls);
     if (channel.liveError && channel.liveClippingEnabled) card.append(make("p", "creator-channel-error", channel.liveError));
+    const automation = make('details', 'creator-auto-settings');
+    automation.append(make('summary', '', channel.autoPostEnabled ? 'Auto-posting: on · Edit settings' : 'Auto-posting: off · Set up'));
+    const autoForm = make('form', 'creator-auto-form');
+    autoForm.dataset.autoChannel = channel.id;
+    const enableLabel = make('label', 'creator-auto-check');
+    const enable = make('input'); enable.type = 'checkbox'; enable.name = 'enabled'; enable.checked = Boolean(channel.autoPostEnabled);
+    enableLabel.append(enable, document.createTextNode('Automatically post future clips'));
+    autoForm.append(enableLabel);
+    const settings = channel.autoPostSettings || {};
+    const targets = make('fieldset', 'creator-auto-targets');
+    targets.append(make('legend', '', 'Post to your connected accounts'));
+    const supported = accounts.filter(account => ['YOUTUBE', 'INSTAGRAM'].includes(account.platform));
+    for (const account of supported) {
+      const label = make('label', 'creator-auto-check');
+      const checkbox = make('input'); checkbox.type = 'checkbox'; checkbox.name = 'account'; checkbox.value = account.id;
+      checkbox.checked = (settings.accountIds || []).includes(account.id);
+      label.append(checkbox, document.createTextNode(`${account.platform === 'YOUTUBE' ? 'YouTube' : 'Instagram'} · ${account.platformUsername || account.platformUserId || 'Connected account'}`));
+      targets.append(label);
+    }
+    if (!supported.length) targets.append(make('p', '', 'Connect YouTube or Instagram in Publishing first.'));
+    autoForm.append(targets);
+    const fields = make('div', 'creator-auto-fields');
+    for (const [name, caption, options, value] of [
+      ['visibility', 'YouTube visibility', [['private', 'Private'], ['unlisted', 'Unlisted'], ['public', 'Public']], settings.visibility || 'private'],
+      ['intervalMinutes', 'Time between posts', [[15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [180, '3 hours'], [360, '6 hours'], [1440, '1 day']], settings.intervalMinutes || 60],
+    ]) {
+      const label = make('label', '', caption);
+      const select = make('select'); select.name = name;
+      for (const [id, text] of options) { const option = make('option', '', text); option.value = String(id); select.append(option); }
+      select.value = String(value); label.append(select); fields.append(label);
+    }
+    autoForm.append(fields, make('p', 'creator-upload-meta', 'Applies to new uploads and live clips generated after saving. Instagram posts are public. Changing settings cancels waiting posts; a post already uploading may finish.'));
+    const autoActions = make('div', 'creator-auto-actions');
+    const save = make('button', 'creator-action', 'Save auto-posting'); save.type = 'submit';
+    const publishing = make('a', 'creator-action', 'Accounts & posting history'); publishing.href = '/publish.html';
+    autoActions.append(save, publishing); autoForm.append(autoActions);
+    automation.append(autoForm); card.append(automation);
+    if (channel.autoPostError) card.append(make('p', 'creator-channel-error', channel.autoPostError));
 
     if (channel.lastError) card.append(make("p", "creator-channel-error", channel.lastError));
     const activity = make("div", "creator-upload-list");
@@ -170,7 +209,16 @@
     activity.append(uploadsHeading);
     if (channel.videos.length) channel.videos.forEach(video => {
       video.creatorChannelId = channel.id;
-      activity.append(renderUpload(video));
+      const row = renderUpload(video);
+      for (const post of (channel.autoPosts || []).filter(post => post.automationKey?.startsWith(`${video.generationJob?.id}:`))) {
+        const posting = make('div', 'creator-auto-post');
+        posting.append(make('span', '', `${post.platform === 'YOUTUBE' ? 'YouTube' : 'Instagram'} · ${post.status.toLowerCase()} · ${dateLabel(post.scheduledFor)}`));
+        if (post.errorMessage) posting.append(make('span', 'creator-channel-error', post.errorMessage));
+        const link = make('a', '', post.status === 'PUBLISHED' && post.platform === 'YOUTUBE' ? 'View post' : 'Manage post');
+        link.href = post.status === 'PUBLISHED' && post.platform === 'YOUTUBE' && /^[\w-]{11}$/.test(post.platformPostId || '') ? `https://www.youtube.com/watch?v=${post.platformPostId}` : '/publish.html';
+        posting.append(link); row.append(posting);
+      }
+      activity.append(row);
     });
     else activity.append(make("div", "creator-empty", channel.active ? "Waiting for the next upload" : "Monitoring is paused"));
     card.append(activity);
@@ -195,6 +243,8 @@
     list.setAttribute("aria-busy", "true");
     try {
       const data = await request("/api/creators");
+      const connected = await request('/api/accounts').catch(() => ({ accounts: [] }));
+      accounts = connected.accounts || [];
       channels = data.channels || [];
       const issues = data.setupIssues || [];
       setupReady = issues.length === 0;
@@ -224,6 +274,21 @@
     } finally { submit.disabled = !setupReady; }
   });
   document.getElementById("refreshCreators").addEventListener("click", load);
+  list.addEventListener('submit', async event => {
+    const autoForm = event.target.closest('form[data-auto-channel]');
+    if (!autoForm) return;
+    event.preventDefault();
+    const save = autoForm.querySelector('button[type=submit]'); save.disabled = true;
+    try {
+      await request(`/api/creators/${encodeURIComponent(autoForm.dataset.autoChannel)}/auto-post`, { method: 'PATCH', body: JSON.stringify({
+        enabled: autoForm.elements.enabled.checked,
+        accountIds: [...autoForm.querySelectorAll('input[name=account]:checked')].map(input => input.value),
+        visibility: autoForm.elements.visibility.value, intervalMinutes: Number(autoForm.elements.intervalMinutes.value),
+      }) });
+      status.classList.remove('is-error'); status.textContent = 'Automatic posting settings saved.';
+      await load();
+    } catch (error) { showError(error.message); save.disabled = false; }
+  });
   list.addEventListener("click", async event => {
     const button = event.target.closest("button[data-action]");
     if (!button) return;
@@ -244,5 +309,5 @@
     } catch (error) { showError(error.message); button.disabled = false; }
   });
   load();
-  window.setInterval(load, 30000);
+  window.setInterval(() => { if (!list.querySelector('details[open]')) load(); }, 30000);
 })();
