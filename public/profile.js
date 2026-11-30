@@ -105,11 +105,79 @@
   }).catch(error => { status.textContent = error.message; });
 
   const connections = document.getElementById('profileConnections');
+  const manageConnections = document.getElementById('manageConnections');
+  const connectionPanel = document.getElementById('connectionPanel');
+  const connectionStatus = document.getElementById('connectionStatus');
+  const platformNames = {INSTAGRAM: 'Instagram', YOUTUBE: 'YouTube'};
+  let connectedAccounts = [];
+
+  function setConnectionsOpen(open) {
+    manageConnections.setAttribute('aria-expanded', String(open));
+    connectionPanel.inert = !open;
+  }
+
+  manageConnections.addEventListener('click', () => setConnectionsOpen(connectionPanel.inert));
+  if (location.hash === '#connectionPanel') setConnectionsOpen(true);
+
+  function renderAccounts() {
+    connections.textContent = connectedAccounts.map(account =>
+      account.platformUsername ? platformNames[account.platform] + ': ' + account.platformUsername : platformNames[account.platform]
+    ).join(', ') || 'No connected accounts.';
+
+    for (const tile of connectionPanel.querySelectorAll('[data-platform]')) {
+      const platform = tile.dataset.platform;
+      const accounts = connectedAccounts.filter(account => account.platform === platform);
+      const accountRows = accounts.length ? accounts : [null];
+      tile.replaceChildren(...accountRows.map(account => {
+        const row = document.createElement('div');
+        const label = document.createElement('p');
+        label.className = 'muted';
+        label.textContent = account ? account.platformUsername || 'Connected account' : 'Not connected';
+        const actions = document.createElement('div');
+        actions.className = 'profile-connection-actions';
+        const connect = document.createElement('a');
+        connect.href = '/api/auth/' + platform.toLowerCase() + '?returnTo=' + encodeURIComponent('/profile.html#connectionPanel');
+        connect.textContent = account ? 'Reconnect' : 'Connect';
+        connect.setAttribute('aria-label', connect.textContent + ' ' + platformNames[platform]);
+        actions.append(connect);
+        if (account) {
+          const disconnect = document.createElement('button');
+          disconnect.type = 'button';
+          disconnect.textContent = 'Disconnect';
+          disconnect.setAttribute('aria-label', 'Disconnect ' + platformNames[platform] + ' account ' + label.textContent);
+          disconnect.addEventListener('click', async () => {
+            if (!confirm('Disconnect this account? Its ClipFlow schedules will be removed. Published posts remain.')) return;
+            const previouslyDisabled = [...connectionPanel.querySelectorAll('button')];
+            previouslyDisabled.forEach(button => { button.disabled = true; });
+            connectionStatus.textContent = 'Disconnecting…';
+            try {
+              await request('/api/accounts/' + encodeURIComponent(account.id), {method: 'DELETE'});
+              if (localStorage.getItem('clipflow-selected-publish-account-id') === account.id) {
+                localStorage.removeItem('clipflow-selected-publish-account-id');
+              }
+              connectedAccounts = connectedAccounts.filter(connected => connected.id !== account.id);
+              renderAccounts();
+              if (!connectionPanel.inert) tile.querySelector('a').focus();
+              connectionStatus.textContent = platformNames[platform] + ' account disconnected.';
+            } catch (error) {
+              connectionStatus.textContent = error.message;
+              previouslyDisabled.forEach(button => { button.disabled = false; });
+              if (!connectionPanel.inert) disconnect.focus();
+            }
+          });
+          actions.append(disconnect);
+        }
+        row.append(label, actions);
+        return row;
+      }));
+    }
+  }
+
   request('/api/accounts').then(({accounts}) => {
-    const labels = accounts.map(account => {
-      const platform = {YOUTUBE: 'YouTube', INSTAGRAM: 'Instagram'}[account.platform] || account.platform;
-      return account.platformUsername ? platform + ': ' + account.platformUsername : platform;
-    });
-    connections.textContent = labels.join(', ') || 'No connected accounts.';
-  }).catch(() => { connections.textContent = 'Could not load connected accounts.'; });
+    connectedAccounts = accounts.filter(account => Object.hasOwn(platformNames, account.platform));
+    renderAccounts();
+  }).catch(() => {
+    connections.textContent = 'Could not load connected accounts.';
+    connectionStatus.textContent = 'Reload the page to try again.';
+  });
 })();
