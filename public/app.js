@@ -383,10 +383,8 @@ const viewGenerate = document.getElementById("viewGenerate");
 const viewProjects = document.getElementById("viewProjects");
 const topProjectsCountBadge = document.getElementById("topProjectsCountBadge");
 
-function switchHomeView(viewName, fade = false) {
+function switchHomeView(viewName) {
   const isGen = viewName === "generate";
-  const incomingView = isGen ? viewGenerate : viewProjects;
-  const changed = !incomingView?.classList.contains("is-active");
   if (topTabGenerate) {
     topTabGenerate.classList.toggle("is-active", isGen);
     topTabGenerate.setAttribute("aria-selected", isGen ? "true" : "false");
@@ -406,13 +404,19 @@ function switchHomeView(viewName, fade = false) {
       loadProjectHistory();
     }
   }
-  if (fade && changed && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    incomingView?.animate([{opacity: .35}, {opacity: 1}], {duration: 240, easing: "ease-out"});
+}
+
+function activateHomeTab(event, viewName) {
+  if (event.detail && event.currentTarget.getAttribute("aria-selected") !== "true" &&
+      document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.startViewTransition(() => switchHomeView(viewName));
+  } else {
+    switchHomeView(viewName);
   }
 }
 
-topTabGenerate?.addEventListener("click", event => switchHomeView("generate", event.detail > 0));
-topTabProjects?.addEventListener("click", event => switchHomeView("projects", event.detail > 0));
+topTabGenerate?.addEventListener("click", event => activateHomeTab(event, "generate"));
+topTabProjects?.addEventListener("click", event => activateHomeTab(event, "projects"));
 
 // ─── DOM refs ─────────────────────────────────────────────────────────────────
 const videoInput = document.getElementById("videoInput");
@@ -448,7 +452,6 @@ let editorPreviewTimer = null;
 let editorPreviewImage = null;
 let editorSourceType = "upload";
 const editorStageHome = dualCropStage?.parentElement || null;
-const editorStageBadge = document.getElementById("heroMediaBadge");
 const youtubeEmbedPreview = document.getElementById("youtubeEmbedPreview");
 const fetchedSourceCard = document.getElementById("fetchedSourceCard");
 const fetchedSourceThumb = document.getElementById("fetchedSourceThumb");
@@ -2601,10 +2604,7 @@ function closeClipEditor() {
   }
   if (dualCropOverlay) { dualCropOverlay.hidden = true; dualCropOverlay.dataset.drawing = "false"; }
   if (heroMediaVideo) heroMediaVideo.pause();
-  if (editorStageHome && dualCropStage) {
-    if (editorStageBadge?.parentElement === editorStageHome) editorStageHome.insertBefore(dualCropStage, editorStageBadge);
-    else editorStageHome.appendChild(dualCropStage);
-  }
+  if (editorStageHome && dualCropStage) editorStageHome.appendChild(dualCropStage);
 }
 
 function showClipEditorError(message) {

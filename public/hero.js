@@ -9,6 +9,8 @@
   const stageText = generationStage.firstElementChild;
   const video = byId('heroMediaVideo'), poster = byId('heroMediaPoster');
   const empty = byId('heroMediaEmpty'), thumb = byId('ytThumb');
+  const emptyTitle = empty.querySelector('strong');
+  const defaultEmptyTitle = emptyTitle.textContent;
   const generateButton = byId('smartClipBtn');
   const generateLabel = generateButton?.parentElement.querySelector('.text-overlay');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -101,7 +103,7 @@
   function clearMedia() {
     video.pause(); video.removeAttribute('src'); video.load(); video.hidden = true;
     if (objectUrl) URL.revokeObjectURL(objectUrl);
-    objectUrl = ''; poster.hidden = true; empty.hidden = false; byId('heroMediaBadge').textContent = 'Source preview';
+    objectUrl = ''; poster.hidden = true; empty.hidden = false; emptyTitle.textContent = defaultEmptyTitle;
   }
   byId('videoInput').addEventListener('change', event => {
     const file = event.target.files?.[0];
@@ -111,7 +113,7 @@
   });
   byId('ytUrlInput').addEventListener('input', () => { clearMedia(); sync(); });
   byId('clearUrlBtn').addEventListener('click', clearMedia);
-  video.addEventListener('error', () => { clearMedia(); byId('heroMediaBadge').textContent = 'Preview unavailable'; });
+  video.addEventListener('error', () => { clearMedia(); emptyTitle.textContent = 'Preview unavailable'; });
   addEventListener('pagehide', () => { cancelAnimationFrame(frame); video.pause(); });
   addEventListener('pageshow', () => { target = -1; sync(); });
   const editor = byId('clipEditorDialog');

@@ -11,6 +11,7 @@ test('hero follows real progress, clamps values, resets and never advances indep
   }
   const stageText = {textContent:''};
   els.heroGenerationStage.firstElementChild = stageText;
+  els.heroMediaEmpty.querySelector = () => ({textContent:'Your video, ready for its next chapter.'});
   const hero={dataset:{}};let callback,frame,clock=0;const events={};
   const ctx={window:{state:{isGenerating:true}},document:{getElementById:id=>els[id],querySelector:()=>hero},matchMedia:()=>({matches:true}),performance:{now:()=>clock},
     requestAnimationFrame:fn=>{frame=fn;return 1;},cancelAnimationFrame:()=>frame=null,
