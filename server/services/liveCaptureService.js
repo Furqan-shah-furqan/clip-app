@@ -25,22 +25,36 @@ function lookupError(error) {
   return Object.assign(new Error(`${message} (${code})`), { code, liveLookupError: true, diagnostic });
 }
 
-async function liveInfo(url) {
+function mediaFormats(info) {
+  return info.formats?.length ? info.formats : info.requested_formats?.length ? info.requested_formats : info.url ? [info] : [];
+}
+
+function videoFormats(info) {
+  return mediaFormats(info).filter(f => f.url && f.has_drm !== true && f.vcodec !== "none" && f.video_ext !== "none"
+    && (f.vcodec || Number(f.height) > 0 || /m3u8/.test(f.protocol || "")));
+}
+
+async function liveInfo(url, requireFormats = false) {
   const cookies = resolveYouTubeCookieFile();
   const base = {
     targetUrl: url, simulate: true, cookiePath: cookies.valid ? cookies.path : null,
-    extraArgs: ["--no-live-from-start", "--ignore-no-formats-error", "--playlist-items", "1"],
+    extraArgs: ["--no-live-from-start", ...(!requireFormats ? ["--ignore-no-formats-error"] : []), "--playlist-items", "1"],
+  };
+  const parse = stdout => {
+    const info = JSON.parse(stdout.trim().split("\n").at(-1));
+    if (requireFormats && !videoFormats(info).length) throw new Error("No playable video formats returned by YouTube.");
+    return info;
   };
   try {
     const { stdout } = await runCommand(getYtDlpPath(), buildYtDlpBaseArgs(base), { timeoutMs: 45000 });
-    return JSON.parse(stdout.trim().split("\n").at(-1));
+    return parse(stdout);
   } catch (error) {
     if (/not currently live|not live|does not have any live streams/i.test(error.message)) throw error;
     // Public streams should still work when the configured browser session expires.
-    if (cookies.valid && /confirm.*not a bot|sign in|403|cookies/i.test(error.message)) {
+    if (/confirm.*not a bot|sign in|403|cookies|formats?.*(?:available|returned)|No playable/i.test(error.message)) {
       try {
-        const { stdout } = await runCommand(getYtDlpPath(), buildYtDlpBaseArgs({ ...base, cookiePath: null, playerClient: "android_vr" }), { timeoutMs: 45000 });
-        return JSON.parse(stdout.trim().split("\n").at(-1));
+        const { stdout } = await runCommand(getYtDlpPath(), buildYtDlpBaseArgs({ ...base, cookiePath: null, playerClient: "android_vr,ios_producer" }), { timeoutMs: 45000 });
+        return parse(stdout);
       } catch (fallbackError) { throw lookupError(fallbackError); }
     }
     throw lookupError(error);
@@ -62,9 +76,10 @@ async function verifyLiveOwner(info, channelId) {
   if (info.channel_id === channelId) return info;
   // Some extractor responses omit or misreport channel_id. Only the official
   // video resource can authorize correcting that field; never skip ownership.
-  if (/^[\w-]{11}$/.test(info.id || "") && process.env.YOUTUBE_API_KEY) {
+  const apiKey = (process.env.YOUTUBE_API_KEY || "").trim();
+  if (/^[\w-]{11}$/.test(info.id || "") && apiKey) {
     const response = await axios.get("https://www.googleapis.com/youtube/v3/videos", {
-      params: { part: "snippet", id: info.id, key: process.env.YOUTUBE_API_KEY }, timeout: 12000,
+      params: { part: "snippet", id: info.id, key: apiKey }, timeout: 12000,
     });
     const snippet = response.data.items?.[0]?.snippet;
     if (snippet?.channelId === channelId) return { ...info, channel_id: channelId, title: snippet.title,
@@ -116,15 +131,17 @@ async function prepareLiveCapture({ payload, sourceDir, isCancelled, onProgress 
   if (!/^[\w-]{11}$/.test(videoId || "")) throw new Error("Invalid live video ID.");
   const durationSec = Math.max(30, Math.min(300, Number(process.env.LIVE_CAPTURE_SECONDS) || 120));
   await onProgress(5, "Connecting to the creator's live stream...");
-  const info = await liveInfo(`https://www.youtube.com/watch?v=${videoId}`)
+  const info = await liveInfo(`https://www.youtube.com/watch?v=${videoId}`, true)
     .then(info => verifyLiveOwner(info, payload.metadata.liveChannelId))
     .catch(error => { throw captureError(error.liveLookupError ? error.message : "YouTube could not open or verify this live stream. ClipFlow will try the next section."); });
   if (!info.is_live || info.channel_id !== payload.metadata.liveChannelId) throw captureError("This creator is no longer live. Waiting for the next broadcast.");
   // YouTube live HLS may expose video and audio separately. Both inputs are bounded.
-  const formats = (info.formats || []).filter(f => f.url && !f.has_drm && f.vcodec !== "none" && f.vcodec && Number(f.height) <= 720);
-  const selected = formats.sort((a, b) => Number(b.height) - Number(a.height))[0];
+  const formats = videoFormats(info);
+  const economical = formats.filter(f => (Number(f.height) || 0) <= 720);
+  const selected = economical.sort((a, b) => (Number(b.height) || 0) - (Number(a.height) || 0))[0]
+    || formats.sort((a, b) => (Number(a.height) || Infinity) - (Number(b.height) || Infinity))[0];
   if (!selected) throw captureError("YouTube did not provide a recordable live stream.");
-  const audio = selected.acodec === "none" ? (info.formats || []).filter(f => f.url && !f.has_drm && f.vcodec === "none" && f.acodec !== "none").at(-1) : null;
+  const audio = !selected.acodec || selected.acodec === "none" ? mediaFormats(info).filter(f => f.url && f.has_drm !== true && f.vcodec === "none" && f.acodec !== "none").at(-1) : null;
   if (selected.acodec === "none" && !audio) throw captureError("YouTube did not provide live audio.");
   const mediaUrl = value => {
     const url = new URL(value);
