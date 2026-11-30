@@ -4,14 +4,41 @@ const { spawn } = require("node:child_process");
 const { getYtDlpPath, getFfmpegPath, buildYtDlpBaseArgs, resolveYouTubeCookieFile, runCommand } = require("./youtubeDownloader");
 const captureError = message => Object.assign(new Error(message), { code: "LIVE_CAPTURE_FAILED" });
 
+function lookupError(error) {
+  const text = String(error?.message || "");
+  let code = "LIVE_LOOKUP_FAILED", message = "YouTube live lookup failed. ClipFlow will retry automatically.";
+  if (error?.code === "ENOENT" || /no such option|unrecognized arguments/i.test(text)) {
+    code = "LIVE_DOWNLOADER_UNAVAILABLE"; message = "The server's YouTube downloader is missing or outdated. Redeploy with the current downloader.";
+  } else if (/timed out|ETIMEDOUT/i.test(text)) {
+    code = "LIVE_LOOKUP_TIMEOUT"; message = "YouTube live lookup timed out on this server. ClipFlow will retry automatically.";
+  } else if (/confirm.*not a bot|sign in|login required|cookies.*expired/i.test(text)) {
+    code = "LIVE_AUTH_REQUIRED"; message = "YouTube requires fresh server cookies for live access. Update the Render YouTube cookies secret.";
+  } else if (/403|429|proof of origin|PO Token/i.test(text)) {
+    code = "LIVE_ACCESS_BLOCKED"; message = "YouTube blocked live access from this server. Check the downloader and server cookies.";
+  }
+  return Object.assign(new Error(`${message} (${code})`), { code, liveLookupError: true });
+}
+
 async function liveInfo(url) {
   const cookies = resolveYouTubeCookieFile();
-  const args = buildYtDlpBaseArgs({
+  const base = {
     targetUrl: url, simulate: true, cookiePath: cookies.valid ? cookies.path : null,
     extraArgs: ["--no-live-from-start", "--ignore-no-formats-error", "--playlist-items", "1"],
-  });
-  const { stdout } = await runCommand(getYtDlpPath(), args, { timeoutMs: 45000 });
-  return JSON.parse(stdout.trim().split("\n").at(-1));
+  };
+  try {
+    const { stdout } = await runCommand(getYtDlpPath(), buildYtDlpBaseArgs(base), { timeoutMs: 45000 });
+    return JSON.parse(stdout.trim().split("\n").at(-1));
+  } catch (error) {
+    if (/not currently live|not live|does not have any live streams/i.test(error.message)) throw error;
+    // Public streams should still work when the configured browser session expires.
+    if (cookies.valid && /confirm.*not a bot|sign in|403|cookies/i.test(error.message)) {
+      try {
+        const { stdout } = await runCommand(getYtDlpPath(), buildYtDlpBaseArgs({ ...base, cookiePath: null, playerClient: "android_vr" }), { timeoutMs: 45000 });
+        return JSON.parse(stdout.trim().split("\n").at(-1));
+      } catch (fallbackError) { throw lookupError(fallbackError); }
+    }
+    throw lookupError(error);
+  }
 }
 
 async function findChannelLive(channelId) {
@@ -22,7 +49,7 @@ async function findChannelLive(channelId) {
     return info.is_live || info.live_status === "is_upcoming" ? info : null;
   } catch (error) {
     if (/not currently live|not live|does not have any live streams/i.test(error.message)) return null;
-    throw new Error("Could not check this creator's live stream. ClipFlow will retry automatically.");
+    throw error.liveLookupError ? error : lookupError(error);
   }
 }
 
@@ -68,7 +95,7 @@ async function prepareLiveCapture({ payload, sourceDir, isCancelled, onProgress 
   if (!/^[\w-]{11}$/.test(videoId || "")) throw new Error("Invalid live video ID.");
   const durationSec = Math.max(30, Math.min(300, Number(process.env.LIVE_CAPTURE_SECONDS) || 120));
   await onProgress(5, "Connecting to the creator's live stream...");
-  const info = await liveInfo(`https://www.youtube.com/watch?v=${videoId}`).catch(() => { throw captureError("YouTube could not open this live stream. ClipFlow will try the next section."); });
+  const info = await liveInfo(`https://www.youtube.com/watch?v=${videoId}`).catch(error => { throw captureError(error.liveLookupError ? error.message : "YouTube could not open this live stream. ClipFlow will try the next section."); });
   if (!info.is_live || info.channel_id !== payload.metadata.liveChannelId) throw captureError("This creator is no longer live. Waiting for the next broadcast.");
   // YouTube live HLS may expose video and audio separately. Both inputs are bounded.
   const formats = (info.formats || []).filter(f => f.url && !f.has_drm && f.vcodec !== "none" && f.vcodec && Number(f.height) <= 720);
@@ -95,4 +122,4 @@ async function prepareLiveCapture({ payload, sourceDir, isCancelled, onProgress 
   }
 }
 
-module.exports = { findChannelLive, prepareLiveCapture, captureStream };
+module.exports = { findChannelLive, prepareLiveCapture, captureStream, lookupError };

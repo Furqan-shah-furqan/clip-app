@@ -20,6 +20,8 @@ The Prisma schema adds opt-in live fields on `CreatorChannel` and a `CreatorLive
 
 The service and worker must stay running. Sleeping or suspended hosting cannot continuously check or sample streams. YouTube can block a provider or hosting IP; the monitor reports errors and tries again on later checks rather than claiming a clip succeeded.
 
+The Docker image pins yt-dlp 2026.11.23 after its cached dependency layers. Live lookup retries a public Android VR client without cookies when a configured browser session is rejected. Owner-visible errors distinguish timeouts, outdated tools, expired authentication and blocked access without exposing provider URLs or credentials.
+
 ## Validation
 
 `node --test tests/creator-live.test.js tests/creator-monitor.test.js` covers duplicate checks, bounded real media recording with separate audio/video, cancellation, opt-in and owner checks, upcoming/active/ended transitions, queue recovery, safe errors, and preservation of upload monitoring. Browser smoke checks cover the per-creator live toggle and the new-creator opt-in request.

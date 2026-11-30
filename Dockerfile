@@ -53,6 +53,13 @@ RUN npm install --omit=dev && npx prisma generate
 # 6. Copy application source code
 COPY . .
 
+# Refresh after cached dependency layers; an old cached downloader can break live extraction.
+ARG YTDLP_VERSION=2026.11.23
+RUN curl -fSL --retry 3 --connect-timeout 10 --max-time 120 \
+    https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp -o /usr/local/bin/yt-dlp \
+    && chmod a+rx /usr/local/bin/yt-dlp \
+    && /usr/local/bin/yt-dlp --version
+
 # 7. Create storage directories for media uploads and exports
 RUN mkdir -p uploads exports temp
 
