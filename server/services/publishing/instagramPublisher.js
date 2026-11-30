@@ -1,6 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const axios = require("axios");
+const prisma = require('../../lib/prisma');
 
 const { rootDir } = require("../../utils/paths");
 const { decryptText } = require("../../utils/encrypt");
@@ -311,6 +312,7 @@ async function publishInstagramPost(scheduledPost) {
   if (!scheduledPost?.clip) {
     throw new Error("Missing clip record");
   }
+  if (scheduledPost.platformPostId) return { platform: 'INSTAGRAM', platformPostId: scheduledPost.platformPostId };
 
   const accessToken = getInstagramAccessToken(scheduledPost.socialAccount);
   const instagramUserId = getInstagramUserId(scheduledPost.socialAccount);
@@ -322,7 +324,7 @@ async function publishInstagramPost(scheduledPost) {
 
   const videoSource = await getVideoUrlForInstagram(scheduledPost);
 
-  const containerResult = await createInstagramReelContainer({
+  const containerResult = scheduledPost.platformContainerId ? { data: { id: scheduledPost.platformContainerId } } : await createInstagramReelContainer({
     instagramUserId,
     accessToken,
     videoUrl: videoSource.videoUrl,
@@ -331,6 +333,7 @@ async function publishInstagramPost(scheduledPost) {
 
   const container = containerResult.data;
   const creationId = container.id;
+  if (!scheduledPost.platformContainerId) await prisma.scheduledPost.update({ where: { id: scheduledPost.id }, data: { platformContainerId: creationId } });
 
   const readyCheck = await waitForInstagramContainerReady({
     creationId,
@@ -342,6 +345,7 @@ async function publishInstagramPost(scheduledPost) {
     creationId,
     accessToken,
   });
+  await prisma.scheduledPost.update({ where: { id: scheduledPost.id }, data: { platformPostId: publishedMedia.id } });
 
   return {
     platform: "INSTAGRAM",

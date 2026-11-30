@@ -41,17 +41,12 @@ publishWorker.on("completed", (job, result) => {
 });
 
 publishWorker.on("failed", (job, err) => {
-  console.error("[PublishWorker] Failed job full error:", err);
-
   console.error("[PublishWorker] Failed job details:", {
     jobId: job?.id,
     jobName: job?.name,
     jobData: job?.data,
     message: err?.message,
-    details: err?.details,
     code: err?.code,
-    response: err?.response?.data,
-    stack: err?.stack,
   });
 });
 

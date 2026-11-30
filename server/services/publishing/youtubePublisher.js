@@ -1,5 +1,8 @@
 const fs = require("fs");
 const path = require("path");
+const os = require('os');
+const axios = require('axios');
+const { pipeline } = require('stream/promises');
 const { google } = require("googleapis");
 const prisma = require("../../lib/prisma");
 const { rootDir } = require("../../utils/paths");
@@ -50,10 +53,10 @@ function getYouTubeUploadErrorMessage(error) {
   );
 }
 
-async function uploadYouTubeVideoWithRetry({ youtube, requestBody, videoPath }) {
+async function uploadYouTubeVideoWithRetry({ youtube, requestBody, videoPath, maxAttempts = YOUTUBE_UPLOAD_MAX_RETRIES }) {
   let lastError = null;
 
-  for (let attempt = 1; attempt <= YOUTUBE_UPLOAD_MAX_RETRIES; attempt += 1) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
       const response = await youtube.videos.insert(
         {
@@ -82,7 +85,7 @@ async function uploadYouTubeVideoWithRetry({ youtube, requestBody, videoPath }) 
         `[YouTubeUpload] Attempt ${attempt}/${YOUTUBE_UPLOAD_MAX_RETRIES} failed: ${cleanMessage}`,
       );
 
-      if (!canRetry || attempt >= YOUTUBE_UPLOAD_MAX_RETRIES) {
+      if (!canRetry || attempt >= maxAttempts) {
         throw new Error(cleanMessage);
       }
 
@@ -140,6 +143,24 @@ function resolveClipPath(clip) {
   }
 
   return path.isAbsolute(rawPath) ? rawPath : path.join(rootDir, rawPath);
+}
+
+async function prepareVideoFile(clip) {
+  const local = clip.localPath && resolveClipPath(clip);
+  if (local && fs.existsSync(local)) return { videoPath: local, cleanup() {} };
+  let url;
+  try { url = new URL(clip.storageUrl); } catch { throw Error('Clip file is missing. Generate or upload the clip again.'); }
+  if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' || url.username || url.password || url.port) {
+    throw Error('Clip storage must be an HTTPS Cloudinary video URL.');
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clipflow-publish-'));
+  const videoPath = path.join(dir, 'clip.mp4');
+  const cleanup = () => fs.rmSync(dir, { recursive: true, force: true });
+  try {
+    const response = await axios.get(url.href, { responseType: 'stream', maxRedirects: 0, timeout: 120000 });
+    await pipeline(response.data, fs.createWriteStream(videoPath, { mode: 0o600 }), { signal: AbortSignal.timeout(120000) });
+    return { videoPath, cleanup };
+  } catch { cleanup(); throw Error('Could not retrieve the hosted clip. Check its storage URL and retry.'); }
 }
 
 async function waitForYouTubeVideoReady(
@@ -273,12 +294,6 @@ async function publishYouTubePost(scheduledPost) {
     throw new Error("Missing clip record");
   }
 
-  const videoPath = resolveClipPath(scheduledPost.clip);
-
-  if (!fs.existsSync(videoPath)) {
-    throw new Error(`Clip file not found: ${videoPath}`);
-  }
-
   const auth = await getFreshYouTubeOAuthClient(scheduledPost.socialAccount);
 
   const youtube = google.youtube({
@@ -317,13 +332,17 @@ async function publishYouTubePost(scheduledPost) {
     },
   };
 
-  const response = await uploadYouTubeVideoWithRetry({
-    youtube,
-    requestBody: requestPayload,
-    videoPath,
-  });
-
-  const uploadedVideo = response.data;
+  let uploadedVideo = scheduledPost.platformPostId ? { id: scheduledPost.platformPostId } : null;
+  if (!uploadedVideo) {
+    const file = await prepareVideoFile(scheduledPost.clip);
+    try {
+      const response = await uploadYouTubeVideoWithRetry({ youtube, requestBody: requestPayload, videoPath: file.videoPath,
+        // An ambiguous automatic upload must not create a second video on retry.
+        maxAttempts: scheduledPost.automationKey ? 1 : YOUTUBE_UPLOAD_MAX_RETRIES });
+      uploadedVideo = response.data;
+      if (uploadedVideo.id) await prisma.scheduledPost.update({ where: { id: scheduledPost.id }, data: { platformPostId: uploadedVideo.id } });
+    } finally { file.cleanup(); }
+  }
   const videoId = uploadedVideo.id;
 
   if (!videoId) {
@@ -369,4 +388,5 @@ async function publishYouTubePost(scheduledPost) {
 
 module.exports = {
   publishYouTubePost,
+  prepareVideoFile,
 };
