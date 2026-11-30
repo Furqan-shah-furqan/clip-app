@@ -70,6 +70,12 @@ async function checkLiveChannel(channel) {
   if (!channel.liveClippingEnabled || !channel.active || channel.deletedAt) return;
   const pending = await prisma.creatorLiveCapture.findMany({ where: { creatorChannelId: channel.id, status: "QUEUEING" } });
   for (const capture of pending) await deliverCapture(capture);
+  // A recording already verifies this stream; avoid a second heavy extractor on the free instance.
+  const latest = await prisma.creatorLiveCapture.findMany({ where: { creatorChannelId: channel.id }, orderBy: { createdAt: "desc" }, take: 1 });
+  if (latest[0]?.generationJobId) {
+    const job = await prisma.generationJob.findUnique({ where: { id: latest[0].generationJobId } });
+    if (job && !TERMINAL.includes(job.status)) return;
+  }
   try {
     const info = await findChannelLive(channel.channelId);
     if (!info) {
