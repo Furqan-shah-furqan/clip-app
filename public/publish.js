@@ -82,7 +82,6 @@ function cacheDom() {
   els.youtubeChannelInput = document.getElementById("youtubeChannelInput");
   els.useYoutubeChannelBtn = document.getElementById("useYoutubeChannelBtn");
   els.youtubeChannelHint = document.getElementById("youtubeChannelHint");
-  els.themeSwitchBtn = document.getElementById("themeSwitchBtn");
 }
 
 function initPublishTheme() {
@@ -98,22 +97,7 @@ function initPublishTheme() {
   }
 }
 
-function togglePublishTheme() {
-  const isDark = document.body.classList.contains("theme-dark");
-  const newDark = !isDark;
-  localStorage.setItem("clipflow-theme", newDark ? "dark" : "light");
-  initPublishTheme();
-}
-
 function bindEvents() {
-  els.themeSwitchBtn?.addEventListener("click", togglePublishTheme);
-  els.themeSwitchBtn?.addEventListener("keydown", (e) => {
-    if (e.key === " " || e.key === "Enter") {
-      e.preventDefault();
-      togglePublishTheme();
-    }
-  });
-
   els.refreshBtn?.addEventListener("click", () => {
     loadPublishCenter({
       silent: false,
