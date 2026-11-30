@@ -36,6 +36,10 @@ function videoFormats(info) {
 
 async function liveInfo(url, requireFormats = false) {
   const cookies = resolveYouTubeCookieFile();
+  if (requireFormats) {
+    const deno = await runCommand("deno", ["--version"], { timeoutMs: 5000 }).catch(() => null);
+    console.warn(`[Live source] cookies=${cookies.valid ? "present" : "missing"}; deno=${deno?.stdout?.split(/\r?\n/)[0] || "unavailable"}`);
+  }
   const base = {
     targetUrl: url, simulate: true, cookiePath: cookies.valid ? cookies.path : null,
     extraArgs: ["--no-live-from-start", ...(!requireFormats ? ["--ignore-no-formats-error"] : []), "--playlist-items", "1"],
@@ -50,14 +54,20 @@ async function liveInfo(url, requireFormats = false) {
     return parse(stdout);
   } catch (error) {
     if (/not currently live|not live|does not have any live streams/i.test(error.message)) throw error;
+    const failure = lookupError(error);
+    console.warn(`[Live source] default: ${failure.code} ${failure.diagnostic}`);
     // Public streams should still work when the configured browser session expires.
     if (/confirm.*not a bot|sign in|403|cookies|formats?.*(?:available|returned)|No playable/i.test(error.message)) {
       try {
         const { stdout } = await runCommand(getYtDlpPath(), buildYtDlpBaseArgs({ ...base, cookiePath: null, playerClient: "android_vr,ios_producer" }), { timeoutMs: 45000 });
         return parse(stdout);
-      } catch (fallbackError) { throw lookupError(fallbackError); }
+      } catch (fallbackError) {
+        const failure = lookupError(fallbackError);
+        console.warn(`[Live source] public clients: ${failure.code} ${failure.diagnostic}`);
+        throw failure;
+      }
     }
-    throw lookupError(error);
+    throw failure;
   }
 }
 
