@@ -164,3 +164,17 @@ test('live lookup errors identify the failure without exposing provider output',
   assert.ok(!diagnostic.diagnostic.includes('example-value'));
   assert.ok(!diagnostic.diagnostic.includes('1234567890abcdefghijklmnopqrstuv'));
 });
+
+test('missing extractor ownership is corrected only after official API verification', async () => {
+  const channelId = 'UC' + 'a'.repeat(22); let actualOwner = channelId;
+  const h = load('liveCaptureService', {
+    axios: { get: async () => ({ data: { items: [{ snippet: { channelId: actualOwner, title: 'Verified live', liveBroadcastContent: 'live' } }] } }) },
+    './youtubeDownloader': {
+      getYtDlpPath: () => 'yt-dlp', resolveYouTubeCookieFile: () => ({ valid: false }), buildYtDlpBaseArgs: () => [],
+      runCommand: async () => ({ stdout: JSON.stringify({ id: 'liveVideo01', is_live: true }) }),
+    },
+  }, { process: { env: { YOUTUBE_API_KEY: 'test-only' } } });
+  assert.equal((await h.module.exports.findChannelLive(channelId)).channel_id, channelId);
+  actualOwner = 'UC' + 'b'.repeat(22);
+  await assert.rejects(h.module.exports.findChannelLive(channelId), /ownership could not be verified/);
+});
