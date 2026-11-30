@@ -176,5 +176,5 @@ test('missing extractor ownership is corrected only after official API verificat
   }, { process: { env: { YOUTUBE_API_KEY: 'test-only' } } });
   assert.equal((await h.module.exports.findChannelLive(channelId)).channel_id, channelId);
   actualOwner = 'UC' + 'b'.repeat(22);
-  await assert.rejects(h.module.exports.findChannelLive(channelId), /ownership could not be verified/);
+  await assert.rejects(h.module.exports.findChannelLive(channelId), error => error.diagnostic?.includes('ownership could not be verified'));
 });
