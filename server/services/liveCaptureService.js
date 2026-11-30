@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
+const axios = require("axios");
 const { getYtDlpPath, getFfmpegPath, buildYtDlpBaseArgs, resolveYouTubeCookieFile, runCommand } = require("./youtubeDownloader");
 const captureError = message => Object.assign(new Error(message), { code: "LIVE_CAPTURE_FAILED" });
 
@@ -49,13 +50,28 @@ async function liveInfo(url) {
 async function findChannelLive(channelId) {
   if (!/^UC[\w-]{22}$/.test(channelId)) throw new Error("Invalid creator channel ID.");
   try {
-    const info = await liveInfo(`https://www.youtube.com/channel/${channelId}/live`);
-    if (info.channel_id !== channelId) throw new Error("The live video belongs to another creator.");
+    const info = await verifyLiveOwner(await liveInfo(`https://www.youtube.com/channel/${channelId}/live`), channelId);
     return info.is_live || info.live_status === "is_upcoming" ? info : null;
   } catch (error) {
     if (/not currently live|not live|does not have any live streams/i.test(error.message)) return null;
     throw error.liveLookupError ? error : lookupError(error);
   }
+}
+
+async function verifyLiveOwner(info, channelId) {
+  if (info.channel_id === channelId) return info;
+  // Some extractor responses omit or misreport channel_id. Only the official
+  // video resource can authorize correcting that field; never skip ownership.
+  if (/^[\w-]{11}$/.test(info.id || "") && process.env.YOUTUBE_API_KEY) {
+    const response = await axios.get("https://www.googleapis.com/youtube/v3/videos", {
+      params: { part: "snippet", id: info.id, key: process.env.YOUTUBE_API_KEY }, timeout: 12000,
+    });
+    const snippet = response.data.items?.[0]?.snippet;
+    if (snippet?.channelId === channelId) return { ...info, channel_id: channelId, title: snippet.title,
+      is_live: snippet.liveBroadcastContent === "live",
+      live_status: snippet.liveBroadcastContent === "upcoming" ? "is_upcoming" : info.live_status };
+  }
+  throw new Error(`Live ownership could not be verified (video=${String(info.id || "missing").slice(0, 32)}, reported=${String(info.channel_id || "missing").slice(0, 32)}, expected=${channelId}).`);
 }
 
 function captureStream({ inputUrl, audioUrl, outputPath, durationSec, isCancelled = () => false }) {
@@ -100,7 +116,9 @@ async function prepareLiveCapture({ payload, sourceDir, isCancelled, onProgress 
   if (!/^[\w-]{11}$/.test(videoId || "")) throw new Error("Invalid live video ID.");
   const durationSec = Math.max(30, Math.min(300, Number(process.env.LIVE_CAPTURE_SECONDS) || 120));
   await onProgress(5, "Connecting to the creator's live stream...");
-  const info = await liveInfo(`https://www.youtube.com/watch?v=${videoId}`).catch(error => { throw captureError(error.liveLookupError ? error.message : "YouTube could not open this live stream. ClipFlow will try the next section."); });
+  const info = await liveInfo(`https://www.youtube.com/watch?v=${videoId}`)
+    .then(info => verifyLiveOwner(info, payload.metadata.liveChannelId))
+    .catch(error => { throw captureError(error.liveLookupError ? error.message : "YouTube could not open or verify this live stream. ClipFlow will try the next section."); });
   if (!info.is_live || info.channel_id !== payload.metadata.liveChannelId) throw captureError("This creator is no longer live. Waiting for the next broadcast.");
   // YouTube live HLS may expose video and audio separately. Both inputs are bounded.
   const formats = (info.formats || []).filter(f => f.url && !f.has_drm && f.vcodec !== "none" && f.vcodec && Number(f.height) <= 720);
