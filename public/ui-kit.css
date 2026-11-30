@@ -283,3 +283,82 @@ body[data-cf-theme][data-input-mode=keyboard] *,body[data-cf-theme][data-input-m
   background: var(--ui-accent-soft) !important;
   color: var(--cf-ink) !important;
 }
+
+/* Keep the sidebar switch and its thumb consistent on every workspace page. */
+:root body[data-cf-theme] #workspaceSidebar .ui-theme-toggle {
+  width: max-content;
+  max-width: 100%;
+  padding-inline: var(--ui-space-4);
+  justify-content: center;
+  white-space: nowrap;
+  font-size: var(--ui-body);
+  border-radius: var(--length-20px) !important;
+}
+.ui-theme-track { flex: 0 0 var(--ui-toggle-width); }
+.ui-theme-track::after { top: calc((100% - var(--ui-check-size)) / 2); }
+
+:root body[data-cf-theme] .workspace-sidebar-scrim {
+  height: 100% !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  outline: 0;
+}
+:root body.creator-monitor-page[data-cf-theme] :is(.workspace-sidebar, .workspace-sidebar-head) {
+  border: 0 !important;
+  outline: 0;
+  box-shadow: none !important;
+}
+
+:root body.home-page[data-cf-theme] .workspace-sidebar .home-nav-tabs {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0;
+}
+:root body.home-page[data-cf-theme] .workspace-sidebar .home-nav-tab {
+  background: var(--cf-raised) !important;
+  border: 0 !important;
+  border-radius: var(--ui-control-radius) !important;
+  color: var(--cf-ink) !important;
+  justify-content: center;
+}
+:root body.home-page[data-cf-theme] .workspace-sidebar .home-nav-tab.is-active {
+  background: var(--ui-accent) !important;
+  color: var(--ui-accent-ink) !important;
+}
+:root body.home-page[data-cf-theme] .workspace-sidebar .nav-tab-badge { background: transparent; }
+
+/* Reduce the card controls by 10% without scaling the source preview. */
+:root body.home-page[data-cf-theme] #viewGenerate .clip-card-wrap {
+  padding-block: 5px;
+  gap: 6.3px;
+}
+:root body.home-page[data-cf-theme] .clip-card-wrap :is(.cf-search-main, .cf-search-input) {
+  height: calc(var(--ui-input-height) * .9) !important;
+  min-height: calc(var(--ui-input-height) * .9) !important;
+}
+:root body.home-page[data-cf-theme] .clip-card-wrap .cf-search-input {
+  font-size: calc(var(--ui-body) * .9) !important;
+}
+:root body.home-page[data-cf-theme] .clip-card-wrap #clipCardUpload {
+  width: calc(var(--ui-back-size) * .9) !important;
+  height: calc(var(--ui-back-size) * .9) !important;
+  min-width: calc(var(--ui-back-size) * .9) !important;
+  min-height: calc(var(--ui-back-size) * .9) !important;
+  inset-block: 0;
+  margin-block: auto;
+}
+:root body.home-page[data-cf-theme] .clip-card-wrap #clearUrlBtn { right: 46px; }
+:root body.home-page[data-cf-theme] .clip-card-wrap .clip-card-ring {
+  flex-basis: calc(var(--length-98point-4px) * .9);
+  width: calc(var(--length-98point-4px) * .9);
+  height: calc(var(--length-98point-4px) * .9);
+}
+:root body.home-page[data-cf-theme] .clip-card-wrap .clip-card-pct { font-size: 16.2px; }
+:root body.home-page[data-cf-theme] .clip-card-wrap :is(#smartClipBtn, #heroLoadingStatus) {
+  height: calc(var(--ui-button-height) * .9) !important;
+  min-height: calc(var(--ui-button-height) * .9) !important;
+  font-size: calc(var(--ui-small) * .9);
+  border-radius: var(--ui-control-radius) !important;
+}
+:root body.home-page[data-cf-theme] .clip-card-wrap .clip-card-stage { font-size: calc(var(--ui-small) * .9); }
+:root body.home-page[data-cf-theme] .clip-card-wrap .clip-card-stage:empty { display: none; }
