@@ -18,6 +18,12 @@ const prisma={
  generationJob:{create:async options=>options,findMany:async()=>[],findFirst:async()=>null},
 };
 require.cache[prismaPath]={id:prismaPath,filename:prismaPath,loaded:true,exports:prisma};
+prisma.user.updateMany = async ({where, data}) => {
+ const user = users.get(where.id);
+ if (!user || user.deletionRequestedAt) return {count: 0};
+ Object.assign(user, data);
+ return {count: 1};
+};
 const schedulePath=require.resolve('../server/services/scheduleDbService');
 require.cache[schedulePath]={id:schedulePath,filename:schedulePath,loaded:true,exports:{listScheduledPosts:async userId=>posts.filter(x=>x.userId===userId),getScheduledPostById:async id=>posts.find(x=>x.id===id)}};
 const publishingPath=require.resolve('../server/services/publishing/runScheduledPost');
@@ -39,6 +45,19 @@ test('customer registration, session privacy, logout, CSRF and cross-customer re
   const a=await request('/api/customer/register',{email:'a@example.com',password:'a secure password',name:'A'});assert.equal(a.status,201);const ca=a.headers.get('set-cookie').split(';')[0];assert.match(a.headers.get('set-cookie'),/HttpOnly/);
   const b=await request('/api/customer/register',{email:'b@example.com',password:'another secure password',name:'B'});assert.equal(b.status,201);const cb=b.headers.get('set-cookie').split(';')[0];
   assert.equal((await(await request('/api/customer/me',null,ca)).json()).user.email,'a@example.com');
+  const saveProfile = (body, cookie) => fetch(base+'/api/customer/profile', {
+   method: 'PATCH',
+   headers: {'Content-Type':'application/json', Origin:'http://localhost:3000', ...(cookie ? {Cookie:cookie} : {})},
+   body: JSON.stringify(body),
+  });
+  assert.equal((await request('/api/customer/profile')).status, 401);
+  assert.equal((await saveProfile({name:'Unauthenticated'})).status, 401);
+  assert.equal((await saveProfile({name:' ', avatarData:null}, ca)).status, 400);
+  assert.equal((await saveProfile({name:'A', avatarData:'data:image/svg+xml;base64,PHN2Zz4='}, ca)).status, 400);
+  assert.equal((await saveProfile({name:'A', avatarData:'data:image/jpeg;base64,broken'}, ca)).status, 400);
+  assert.equal((await saveProfile({name:'  Updated A ', userId:'user-1', avatarData:null}, ca)).status, 200);
+  assert.equal((await (await request('/api/customer/profile',null,ca)).json()).profile.name, 'Updated A');
+  assert.equal((await (await request('/api/customer/profile',null,cb)).json()).profile.name, 'B');
   assert.deepEqual((await(await request('/api/accounts',null,ca)).json()).accounts.map(x=>x.id),['account-a']);
   assert.deepEqual((await(await request('/api/accounts',null,cb)).json()).accounts.map(x=>x.id),['account-b']);
   assert.equal((await request('/api/schedules/post-a',null,cb)).status,404);

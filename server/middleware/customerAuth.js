@@ -10,7 +10,10 @@ const loadSession = asyncHandler(async (req, res, next) => {
   if (!enabled()) return next();
   const token = tokenCookie(req);
   if (token) {
-    const session = await prisma.customerSession.findUnique({where: {tokenHash: hash(token)}, include: {user: true}});
+    const session = await prisma.customerSession.findUnique({
+      where: {tokenHash: hash(token)},
+      include: {user: {select: {id: true, email: true, name: true, deletionRequestedAt: true}}},
+    });
     if (session && session.expiresAt > new Date()) {
       req.customerSession = session;
       req.user = {id: session.user.id, email: session.user.email, name: session.user.name, deleting: Boolean(session.user.deletionRequestedAt)};
