@@ -136,6 +136,7 @@
         const actions = document.createElement('div');
         actions.className = 'profile-connection-actions';
         const connect = document.createElement('a');
+        connect.className = 'connection-button';
         connect.href = '/api/auth/' + platform.toLowerCase() + '?returnTo=' + encodeURIComponent('/profile.html#connectionPanel');
         connect.textContent = account ? 'Reconnect' : 'Connect';
         connect.setAttribute('aria-label', connect.textContent + ' ' + platformNames[platform]);

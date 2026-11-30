@@ -3,7 +3,7 @@
   const publicPage = ['welcome.html','support.html','terms.html','privacy.html','data-deletion.html'].includes(location.pathname.split('/').pop());
   if (publicPage) {
     const header = document.querySelector('body > header');
-    if (header) {
+    if (header && !header.classList.contains('info-header')) {
       header.className = 'ui-public-header';
       header.innerHTML = '<a class="ui-brand" href="/welcome.html">ClipFlow Studio</a><nav aria-label="Public pages"><a href="/welcome.html">About</a><a href="/support.html">Support</a><a href="/account.html">Sign in</a><button id="publicThemeButton" type="button">Night mode</button></nav>';
     }
