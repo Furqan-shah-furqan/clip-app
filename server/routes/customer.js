@@ -2,7 +2,7 @@ const express = require('express');
 const {randomBytes, randomUUID, scrypt: scryptCallback, timingSafeEqual} = require('node:crypto');
 const {promisify} = require('node:util');
 const prisma = require('../lib/prisma');
-const {enabled, hash, asyncHandler, createSession, tokenCookie} = require('../middleware/customerAuth');
+const {enabled, hash, asyncHandler, createSession, tokenCookie, requireCustomer} = require('../middleware/customerAuth');
 const scrypt = promisify(scryptCallback);
 const router = express.Router();
 const attempts = new Map();
@@ -50,6 +50,46 @@ function recoveryEmailConfig() {
 }
 router.get('/me', (req,res) => res.json({user: req.user || null, recoveryAvailable: Boolean(recoveryEmailConfig())}));
 router.use((req,res,next)=>{if(req.user?.deleting && !['/me','/logout','/delete-account'].includes(req.path))return res.status(423).json({error:'Account deletion is in progress.'});next();});
+
+const profileFields = {name: true, email: true, avatarData: true};
+const avatarPrefix = 'data:image/jpeg;base64,';
+const maxAvatarBytes = 128 * 1024;
+
+router.get('/profile', requireCustomer, asyncHandler(async (req, res) => {
+  const profile = await prisma.user.findUnique({where: {id: req.user.id}, select: profileFields});
+  if (!profile) return res.status(404).json({error: 'Profile not found.'});
+  res.json({profile});
+}));
+
+router.patch('/profile', requireCustomer, asyncHandler(async (req, res) => {
+  const {name, avatarData} = req.body || {};
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 80) {
+    return res.status(400).json({error: 'Enter a name between 1 and 80 characters.'});
+  }
+  const data = {name: name.trim()};
+  if (avatarData !== undefined) {
+    if (avatarData !== null) {
+      if (typeof avatarData !== 'string' || !avatarData.startsWith(avatarPrefix)) {
+        return res.status(400).json({error: 'Upload a valid JPEG profile photo.'});
+      }
+      if (avatarData.length > avatarPrefix.length + Math.ceil(maxAvatarBytes / 3) * 4) {
+        return res.status(400).json({error: 'Choose a smaller profile photo.'});
+      }
+      const encoded = avatarData.slice(avatarPrefix.length);
+      const bytes = Buffer.from(encoded, 'base64');
+      if (bytes.length < 5 || bytes.length > maxAvatarBytes || bytes.toString('base64') !== encoded
+        || bytes.readUIntBE(0, 3) !== 0xffd8ff || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) {
+        return res.status(400).json({error: 'Upload a valid JPEG profile photo.'});
+      }
+    }
+    data.avatarData = avatarData;
+  }
+  const updated = await prisma.user.updateMany({where: {id: req.user.id, deletionRequestedAt: null}, data});
+  if (!updated.count) return res.status(409).json({error: 'This profile is no longer available to edit.'});
+  const profile = await prisma.user.findUnique({where: {id: req.user.id}, select: profileFields});
+  res.json({profile});
+}));
+
 router.post('/register', asyncHandler(async (req,res) => {
   const {email,password} = credentials(req.body);
   const user = await prisma.user.create({data: {email, passwordHash: await passwordHash(password), name: String(req.body.name || '').trim().slice(0,80)}});

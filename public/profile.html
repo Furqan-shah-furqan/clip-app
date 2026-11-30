@@ -1,7 +1,69 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your profile · ClipFlow Studio</title><link rel="stylesheet" href="/customer.css"><script src="/customer.js" defer></script><script src="/settings.js" defer></script><link rel="stylesheet" href="/navigation.css"><script src="/public-site.js" defer></script><script src="/navigation.js?v=theme-1" defer></script><link rel="stylesheet" href="/theme-system.css?v=warm-1"><script src="/theme-system.js?v=warm-1" defer></script><link rel="stylesheet" href="/dropdowns.css?v=design-2">
-<link rel="stylesheet" href="/ui-kit.css?v=warm-1">
-<script src="/dropdowns.js?v=design-2" defer></script>
-<link rel="stylesheet" href="/workspace-sidebar.css?v=design-2">
-<script src="/workspace-sidebar.js?v=design-2" defer></script>
-<script src="/ui-kit.js?v=design-2" defer></script>
-</head><body class="customer-page"><header><a href="/">CF ClipFlow STUDIO</a><div class="customer-header-actions"><a href="/publish.html">Publish Center</a><button id="publicThemeButton" type="button" role="switch" aria-checked="true" aria-label="Dark mode">Night mode</button></div></header><main><section class="customer-card"><h1>Your profile</h1><p>ClipFlow Studio · Operated by Furqan Shah · <a href="mailto:furqanffff6@gmail.com">furqanffff6@gmail.com</a></p><p id="customerEmail" class="muted"></p><h2>Connected accounts</h2><div id="connectedAccounts"></div><p><a href="/api/auth/youtube">Connect YouTube</a> · <a href="/api/auth/instagram">Connect Instagram</a></p><p id="settingsStatus" role="status" aria-live="polite"></p><hr><nav class="customer-profile-links" aria-label="Profile links"><a href="/data-deletion.html">Data Deletion</a><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a></nav><button type="button" id="customerSignOut">Sign out</button><h2>Delete your account</h2><p class="muted">Permanently removes your ClipFlow account, connections, schedules and stored clips. Posts already published on YouTube or Instagram remain there. Finish active generation and publishing first.</p><form id="deleteAccountForm"><label>Password<input id="deletePassword" type="password" autocomplete="current-password" required></label><label><input type="checkbox" id="deleteConfirmation" required> I understand this cannot be undone.</label><button type="submit">Permanently delete account</button></form></section></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Your profile · ClipFlow Studio</title>
+  <link rel="stylesheet" href="/customer.css">
+  <link rel="stylesheet" href="/navigation.css">
+  <link rel="stylesheet" href="/theme-system.css?v=warm-1">
+  <link rel="stylesheet" href="/ui-kit.css?v=warm-1">
+  <link rel="stylesheet" href="/workspace-sidebar.css?v=design-2">
+  <link rel="stylesheet" href="/profile.css?v=1">
+  <script src="/customer.js" defer></script>
+  <script src="/navigation.js?v=theme-1" defer></script>
+  <script src="/theme-system.js?v=warm-1" defer></script>
+  <script src="/workspace-sidebar.js?v=design-2" defer></script>
+  <script src="/ui-kit.js?v=design-2" defer></script>
+  <script src="/profile.js?v=1" defer></script>
+</head>
+<body class="customer-page profile-page">
+  <header class="profile-header">
+    <a class="profile-brand" href="/">ClipFlow Studio</a>
+    <a class="profile-settings" href="/settings.html">Account settings</a>
+  </header>
+  <main class="profile-layout">
+    <section class="profile-card profile-identity" aria-labelledby="profileName">
+      <div class="profile-cover"></div>
+      <div class="profile-identity-body">
+        <div class="profile-avatar">
+          <span id="profileInitials" aria-hidden="true">CF</span>
+          <img id="profilePhoto" alt="" width="80" height="80" hidden>
+        </div>
+        <h1 id="profileName">Your profile</h1>
+        <p id="profileEmail" class="muted"></p>
+        <button id="customerSignOut" type="button">Sign out</button>
+      </div>
+    </section>
+    <section class="profile-card profile-editor" aria-labelledby="editProfileTitle">
+      <h2 id="editProfileTitle">Edit profile</h2>
+      <form id="profileForm">
+        <fieldset id="profileFields" disabled>
+          <label for="displayName">Display name</label>
+          <input id="displayName" name="displayName" type="text" maxlength="80" autocomplete="name" required>
+          <div class="profile-photo-actions">
+            <button id="choosePhoto" type="button">Change photo</button>
+            <button id="removePhoto" type="button" hidden>Remove photo</button>
+            <input id="profilePhotoFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          </div>
+          <button class="primary" type="submit">Save changes</button>
+        </fieldset>
+        <p id="profileStatus" class="profile-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <section class="profile-card profile-connections" aria-labelledby="profileConnectionsTitle">
+      <div>
+        <h2 id="profileConnectionsTitle">Connected accounts</h2>
+        <p id="profileConnections" class="muted">Loading accounts…</p>
+      </div>
+      <a href="/settings.html#connectedAccounts">Manage connections</a>
+    </section>
+    <nav class="profile-links" aria-label="Account information">
+      <a href="/support.html">Support</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+      <a href="/data-deletion.html">Data deletion</a>
+    </nav>
+  </main>
+</body>
+</html>
