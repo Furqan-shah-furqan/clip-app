@@ -25,6 +25,7 @@ const {
   isValidYouTubeUrl,
   extractYouTubeId,
   cleanupFile,
+  resolveYouTubeCookieFile,
 } = require("../services/youtubeDownloader");
 const {
   timeToSeconds,
@@ -770,7 +771,8 @@ router.delete("/projects/:id", (req, res) => {
 });
 
 router.get("/cookies-status", (req, res) => {
-  const activePath = resolveActiveCookieFile();
+  const resolved = resolveYouTubeCookieFile();
+  const activePath = resolved.valid ? resolved.path : null;
   const configured = Boolean(activePath);
   return res.json({
     configured,
@@ -782,6 +784,8 @@ router.get("/cookies-status", (req, res) => {
         : "file"
       : "none",
     filename: activePath ? path.basename(activePath) : null,
+    // Compare deployments without exposing session cookies or their contents.
+    fingerprint: activePath ? require("node:crypto").createHash("sha256").update(fs.readFileSync(activePath)).digest("hex").slice(0, 12) : null,
   });
 });
 
