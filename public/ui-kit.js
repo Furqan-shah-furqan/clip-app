@@ -24,6 +24,9 @@
   document.addEventListener('pointerdown', () => { document.body.dataset.inputMode = 'pointer'; }, true);
   const processed = new WeakSet();
   function decorate() {
+    for (const metadata of document.querySelectorAll('.live-text,.selected-clip-meta,.creator-upload-meta,.meta-chip,.ce-status-chip')) {
+      for (const node of metadata.childNodes) if(node.nodeType === Node.TEXT_NODE && node.textContent.includes(' · ')) node.textContent=node.textContent.replaceAll(' · ', ', ');
+    }
     for (const button of document.querySelectorAll('button')) {
       if (processed.has(button)) continue;
       processed.add(button);

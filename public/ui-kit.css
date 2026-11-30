@@ -184,3 +184,8 @@ body[data-cf-theme][data-input-mode=keyboard] *,body[data-cf-theme][data-input-m
 :root body[data-cf-theme] :is(input:not([type=checkbox]):not([type=range]):not([type=color]),textarea,.cf-select-trigger) { border-color:var(--ui-border) !important; }
 
 :root body[data-cf-theme] .hero-reference:not([data-loading=true]) .clip-card-loading span { background:var(--palette-cream) !important; opacity:.5; }
+
+:root body[data-cf-theme] button { height:var(--ui-button-height) !important; min-height:var(--ui-button-height) !important; }
+:root body[data-cf-theme] :is(.ce-back-btn,.workspace-sidebar-toggle,.workspace-sidebar-close,.cf-settings-button,.cf-account-button,.ce-icon-btn,#deleteAllBtn,#downloadAllBtn,#clipCardUpload) { height:var(--ui-back-size) !important; min-height:var(--ui-back-size) !important; }
+:root body[data-cf-theme] :is(.ce-tab,.ce-pill,.presets-filter-tab) { height:var(--ui-chip-height) !important; min-height:var(--ui-chip-height) !important; }
+:root body[data-cf-theme] .cf-select-trigger { height:var(--ui-input-height) !important; min-height:var(--ui-input-height) !important; }
