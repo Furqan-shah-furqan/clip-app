@@ -23,6 +23,11 @@
   gap: 1.8px !important;
 }
 
+/* Scale the contents so panel padding stays 10px on all four sides. */
+:root body.caption-editor-page[data-cf-theme] #controlsWorkspace > .ce-card > * {
+  zoom: .95;
+}
+
 :root body.caption-editor-page[data-cf-theme] #controlsWorkspace :is(.ce-card-title, .ce-label, .ce-val-tag, .ce-field-label) {
   font-size: 10.8px !important;
 }
