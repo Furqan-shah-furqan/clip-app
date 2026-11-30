@@ -142,7 +142,7 @@ test('expired cookie lookup retries a public client without forwarding the cooki
   } });
   assert.equal((await h.module.exports.findChannelLive(channelId)).is_live, true);
   assert.equal(calls.length, 2); assert.equal(calls[0].cookiePath, 'private-cookies');
-  assert.equal(calls[1].cookiePath, null); assert.equal(calls[1].playerClient, 'android_vr');
+  assert.equal(calls[1].cookiePath, null); assert.equal(calls[1].playerClient, 'android_vr,ios_producer');
 });
 
 test('live lookup errors identify the failure without exposing provider output', () => {
@@ -177,4 +177,23 @@ test('missing extractor ownership is corrected only after official API verificat
   assert.equal((await h.module.exports.findChannelLive(channelId)).channel_id, channelId);
   actualOwner = 'UC' + 'b'.repeat(22);
   await assert.rejects(h.module.exports.findChannelLive(channelId), error => error.diagnostic?.includes('ownership could not be verified'));
+});
+
+test('metadata-only responses retry public formats and accept a source above 720p for downscaling', async () => {
+  let calls = 0; const requests = [];
+  const h = load('liveCaptureService', { './youtubeDownloader': {
+    getYtDlpPath: () => 'yt-dlp', resolveYouTubeCookieFile: () => ({ valid: false }), buildYtDlpBaseArgs: options => options,
+    runCommand: async (command, options) => {
+      requests.push(options); calls++;
+      return { stdout: JSON.stringify({ id: 'liveVideo01', channel_id: 'creator', is_live: true,
+        requested_formats: calls === 1 ? [] : [{ url: 'https://manifest.googlevideo.com/source', height: 1080, vcodec: 'avc1', acodec: 'aac' }] }) };
+    },
+  } });
+  vm.runInContext('captureStream = async options => { globalThis.recording = options; };', h);
+  const payload = await h.module.exports.prepareLiveCapture({ payload: { metadata: { liveVideoId: 'liveVideo01', liveChannelId: 'creator' } },
+    sourceDir: os.tmpdir(), isCancelled: async () => false, onProgress: async () => {} });
+  assert.equal(calls, 2); assert.equal(payload.sourceType, 'upload');
+  assert.equal(h.recording.inputUrl, 'https://manifest.googlevideo.com/source');
+  assert.ok(!requests[0].extraArgs.includes('--ignore-no-formats-error'));
+  assert.equal(requests[1].cookiePath, null);
 });
