@@ -6,27 +6,27 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
 .cf-search-border,
 .cf-search-dark-border,
 .cf-search-glow {
-  max-height: 70px;
-  max-width: 314px;
-  height: 100%;
-  width: 100%;
+  max-height: var(--length-70px);
+  max-width: var(--length-314px);
+  height: var(--length-100percent);
+  width: var(--length-100percent);
   position: absolute;
   overflow: hidden;
   z-index: -1;
 
-  border-radius: 12px;
-  filter: blur(3px);
+  border-radius: var(--length-12px);
+  filter: blur(var(--length-3px));
 }
 .cf-search-input {
   background-color: var(--palette-ink);
   border: none;
 
-  width: 301px;
-  height: 56px;
-  border-radius: 10px;
-  color: white;
-  padding-inline: 59px;
-  font-size: 18px;
+  width: var(--length-301px);
+  height: var(--length-56px);
+  border-radius: var(--length-10px);
+  color: var(--palette-cream);
+  padding-inline: var(--length-59px);
+  font-size: var(--length-18px);
 }
 .clipflow-search {
   display: flex;
@@ -47,22 +47,22 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
 
 .cf-search-mask {
   pointer-events: none;
-  width: 100px;
-  height: 20px;
+  width: var(--length-100px);
+  height: var(--length-20px);
   position: absolute;
-  background: linear-gradient(90deg, transparent, black);
-  top: 18px;
-  left: 70px;
+  background: linear-gradient(90deg, transparent, var(--palette-ink));
+  top: var(--length-18px);
+  left: var(--length-70px);
 }
 .cf-search-pink-mask {
   pointer-events: none;
-  width: 30px;
-  height: 20px;
+  width: var(--length-30px);
+  height: var(--length-20px);
   position: absolute;
   background: var(--palette-orchid);
-  top: 10px;
-  left: 5px;
-  filter: blur(20px);
+  top: var(--length-10px);
+  left: var(--length-5px);
+  filter: blur(var(--length-20px));
   opacity: 0.8;
 
   transition: all 2s;
@@ -73,162 +73,162 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
 }
 
 .cf-search-white {
-  max-height: 63px;
-  max-width: 307px;
-  border-radius: 10px;
-  filter: blur(2px);
+  max-height: var(--length-63px);
+  max-width: var(--length-307px);
+  border-radius: var(--length-10px);
+  filter: blur(var(--length-2px));
 }
 
 .cf-search-white::before {
   content: "";
   z-index: -2;
   text-align: center;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(83deg);
+  top: var(--length-50percent);
+  left: var(--length-50percent);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(83deg);
   position: absolute;
-  width: 600px;
-  height: 600px;
+  width: var(--length-600px);
+  height: var(--length-600px);
   background-repeat: no-repeat;
   background-position: 0 0;
   filter: brightness(1.4);
   background-image: conic-gradient(
-    color-mix(in srgb,var(--palette-ink) 0%,transparent) 0%,
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-0percent),
     var(--palette-iris),
-    color-mix(in srgb,var(--palette-ink) 0%,transparent) 8%,
-    color-mix(in srgb,var(--palette-ink) 0%,transparent) 50%,
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-8percent),
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-50percent),
     var(--palette-orchid),
-    color-mix(in srgb,var(--palette-ink) 0%,transparent) 58%
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-58percent)
   );
 
   transition: all 2s;
 }
 .cf-search-border {
-  max-height: 59px;
-  max-width: 303px;
-  border-radius: 11px;
-  filter: blur(0.5px);
+  max-height: var(--length-59px);
+  max-width: var(--length-303px);
+  border-radius: var(--length-11px);
+  filter: blur(var(--length-0point-5px));
 }
 .cf-search-border::before {
   content: "";
   z-index: -2;
   text-align: center;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(70deg);
+  top: var(--length-50percent);
+  left: var(--length-50percent);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(70deg);
   position: absolute;
-  width: 600px;
-  height: 600px;
+  width: var(--length-600px);
+  height: var(--length-600px);
   filter: brightness(1.3);
   background-repeat: no-repeat;
   background-position: 0 0;
   background-image: conic-gradient(
     var(--palette-ink),
-    var(--palette-iris) 5%,
-    var(--palette-ink) 14%,
-    var(--palette-ink) 50%,
-    var(--palette-orchid) 60%,
-    var(--palette-ink) 64%
+    var(--palette-iris) var(--length-5percent),
+    var(--palette-ink) var(--length-14percent),
+    var(--palette-ink) var(--length-50percent),
+    var(--palette-orchid) var(--length-60percent),
+    var(--palette-ink) var(--length-64percent)
   );
 
   transition: all 2s;
 }
 .cf-search-dark-border {
-  max-height: 65px;
-  max-width: 312px;
+  max-height: var(--length-65px);
+  max-width: var(--length-312px);
 }
 .cf-search-dark-border::before {
   content: "";
   z-index: -2;
   text-align: center;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(82deg);
+  top: var(--length-50percent);
+  left: var(--length-50percent);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(82deg);
   position: absolute;
-  width: 600px;
-  height: 600px;
+  width: var(--length-600px);
+  height: var(--length-600px);
   background-repeat: no-repeat;
   background-position: 0 0;
   background-image: conic-gradient(
-    color-mix(in srgb,var(--palette-ink) 0%,transparent),
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent),
     var(--palette-iris),
-    color-mix(in srgb,var(--palette-ink) 0%,transparent) 10%,
-    color-mix(in srgb,var(--palette-ink) 0%,transparent) 50%,
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-10percent),
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-50percent),
     var(--palette-iris),
-    color-mix(in srgb,var(--palette-ink) 0%,transparent) 60%
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-60percent)
   );
   transition: all 2s;
 }
 .clipflow-search:hover > .cf-search-dark-border::before {
-  transform: translate(-50%, -50%) rotate(262deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(262deg);
 }
 .clipflow-search:hover > .cf-search-glow::before {
-  transform: translate(-50%, -50%) rotate(240deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(240deg);
 }
 .clipflow-search:hover > .cf-search-white::before {
-  transform: translate(-50%, -50%) rotate(263deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(263deg);
 }
 .clipflow-search:hover > .cf-search-border::before {
-  transform: translate(-50%, -50%) rotate(250deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(250deg);
 }
 
 .clipflow-search:hover > .cf-search-dark-border::before {
-  transform: translate(-50%, -50%) rotate(-98deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(-98deg);
 }
 .clipflow-search:hover > .cf-search-glow::before {
-  transform: translate(-50%, -50%) rotate(-120deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(-120deg);
 }
 .clipflow-search:hover > .cf-search-white::before {
-  transform: translate(-50%, -50%) rotate(-97deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(-97deg);
 }
 .clipflow-search:hover > .cf-search-border::before {
-  transform: translate(-50%, -50%) rotate(-110deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(-110deg);
 }
 
 .clipflow-search:focus-within > .cf-search-dark-border::before {
-  transform: translate(-50%, -50%) rotate(442deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(442deg);
   transition: all 4s;
 }
 .clipflow-search:focus-within > .cf-search-glow::before {
-  transform: translate(-50%, -50%) rotate(420deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(420deg);
   transition: all 4s;
 }
 .clipflow-search:focus-within > .cf-search-white::before {
-  transform: translate(-50%, -50%) rotate(443deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(443deg);
   transition: all 4s;
 }
 .clipflow-search:focus-within > .cf-search-border::before {
-  transform: translate(-50%, -50%) rotate(430deg);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(430deg);
   transition: all 4s;
 }
 
 .cf-search-glow {
   overflow: hidden;
-  filter: blur(30px);
+  filter: blur(var(--length-30px));
   opacity: 0.4;
-  max-height: 130px;
-  max-width: 354px;
+  max-height: var(--length-130px);
+  max-width: var(--length-354px);
 }
 .cf-search-glow:before {
   content: "";
   z-index: -2;
   text-align: center;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(60deg);
+  top: var(--length-50percent);
+  left: var(--length-50percent);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(60deg);
   position: absolute;
-  width: 999px;
-  height: 999px;
+  width: var(--length-999px);
+  height: var(--length-999px);
   background-repeat: no-repeat;
   background-position: 0 0;
 
   background-image: conic-gradient(
     var(--palette-ink),
-    var(--palette-iris) 5%,
-    var(--palette-ink) 38%,
-    var(--palette-ink) 50%,
-    var(--palette-orchid) 60%,
-    var(--palette-ink) 87%
+    var(--palette-iris) var(--length-5percent),
+    var(--palette-ink) var(--length-38percent),
+    var(--palette-ink) var(--length-50percent),
+    var(--palette-orchid) var(--length-60percent),
+    var(--palette-ink) var(--length-87percent)
   );
 
 
@@ -237,80 +237,80 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
 
 @keyframes cf-input-rotate {
   100% {
-    transform: translate(-50%, -50%) rotate(450deg);
+    transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(450deg);
   }
 }
 @keyframes cf-input-leftright {
   0% {
-    transform: translate(0px, 0px);
+    transform: translate(var(--length-0px), var(--length-0px));
     opacity: 1;
   }
 
   49% {
-    transform: translate(250px, 0px);
+    transform: translate(var(--length-250px), var(--length-0px));
     opacity: 0;
   }
   80% {
-    transform: translate(-40px, 0px);
+    transform: translate(var(--length-negative-40px), var(--length-0px));
     opacity: 0;
   }
 
   100% {
-    transform: translate(0px, 0px);
+    transform: translate(var(--length-0px), var(--length-0px));
     opacity: 1;
   }
 }
 
 .cf-search-filter-icon {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: var(--length-8px);
+  right: var(--length-8px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 2;
-  max-height: 40px;
-  max-width: 38px;
-  height: 100%;
-  width: 100%;
+  max-height: var(--length-40px);
+  max-width: var(--length-38px);
+  height: var(--length-100percent);
+  width: var(--length-100percent);
 
   isolation: isolate;
   overflow: hidden;
 
-  border-radius: 10px;
-  background: linear-gradient(180deg, var(--palette-ink), black, var(--palette-iris));
-  border: 1px solid transparent;
+  border-radius: var(--length-10px);
+  background: linear-gradient(180deg, var(--palette-ink), var(--palette-ink), var(--palette-iris));
+  border: var(--length-1px) solid transparent;
 }
 .cf-search-filter-border {
-  height: 42px;
-  width: 40px;
+  height: var(--length-42px);
+  width: var(--length-40px);
   position: absolute;
   overflow: hidden;
-  top: 7px;
-  right: 7px;
-  border-radius: 10px;
+  top: var(--length-7px);
+  right: var(--length-7px);
+  border-radius: var(--length-10px);
 }
 
 .cf-search-filter-border::before {
   content: "";
 
   text-align: center;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(90deg);
+  top: var(--length-50percent);
+  left: var(--length-50percent);
+  transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(90deg);
   position: absolute;
-  width: 600px;
-  height: 600px;
+  width: var(--length-600px);
+  height: var(--length-600px);
   background-repeat: no-repeat;
   background-position: 0 0;
   filter: brightness(1.35);
   background-image: conic-gradient(
-    color-mix(in srgb,var(--palette-ink) 0%,transparent),
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent),
     var(--palette-night),
-    color-mix(in srgb,var(--palette-ink) 0%,transparent) 50%,
-    color-mix(in srgb,var(--palette-ink) 0%,transparent) 50%,
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-50percent),
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-50percent),
     var(--palette-night),
-    color-mix(in srgb,var(--palette-ink) 0%,transparent) 100%
+    color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-100percent)
   );
   animation: cf-input-rotate 4s linear infinite;
 }
@@ -319,16 +319,16 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
 }
 .cf-search-icon {
   position: absolute;
-  left: 20px;
-  top: 15px;
+  left: var(--length-20px);
+  top: var(--length-15px);
 }
 
-.clipflow-search { position:relative; isolation:isolate; width:100%; min-width:0; height:56px; }
-.clipflow-search > :is(.cf-search-white,.cf-search-border,.cf-search-dark-border,.cf-search-glow) { max-width:none; width:100%; pointer-events:none; }
-.cf-search-main { width:100%; min-width:0; }
-.cf-search-input { width:100% !important; box-sizing:border-box; margin:0 !important; padding:0 48px !important; background:var(--palette-ink) !important; color:white !important; height:56px !important; border:0 !important; }
+.clipflow-search { position:relative; isolation:isolate; width:var(--length-100percent); min-width:0; height:var(--length-56px); }
+.clipflow-search > :is(.cf-search-white,.cf-search-border,.cf-search-dark-border,.cf-search-glow) { max-width:none; width:var(--length-100percent); pointer-events:none; }
+.cf-search-main { width:var(--length-100percent); min-width:0; }
+.cf-search-input { width:var(--length-100percent) !important; box-sizing:border-box; margin:0 !important; padding:0 var(--length-48px) !important; background:var(--palette-ink) !important; color:var(--palette-cream) !important; height:var(--length-56px) !important; border:0 !important; }
 .cf-search-icon { pointer-events:none; }
-.cf-search-icon svg { width:24px;height:24px; }
-.cf-search-main:focus-within { outline:2px solid var(--palette-iris); outline-offset:3px; border-radius:12px; }
-input:is([type=text],[type=url],[type=email],[type=password]):not(.cf-search-input),textarea { border:1px solid var(--palette-iris) !important; border-radius:12px; background:var(--palette-ink); color:white; box-shadow:-2px 0 8px color-mix(in srgb,var(--palette-iris) 31.37%,transparent),2px 0 8px color-mix(in srgb,var(--palette-orchid) 25.10%,transparent); }
+.cf-search-icon svg { width:var(--length-24px);height:var(--length-24px); }
+.cf-search-main:focus-within { outline:var(--length-2px) solid var(--palette-iris); outline-offset:var(--length-3px); border-radius:var(--length-12px); }
+input:is([type=text],[type=url],[type=email],[type=password]):not(.cf-search-input),textarea { border:var(--length-1px) solid var(--palette-iris) !important; border-radius:var(--length-12px); background:var(--palette-ink); color:var(--palette-cream); box-shadow:var(--length-negative-2px) 0 var(--length-8px) color-mix(in srgb,var(--palette-iris) var(--length-31point-37percent),transparent),var(--length-2px) 0 var(--length-8px) color-mix(in srgb,var(--palette-orchid) var(--length-25point-10percent),transparent); }
 @media(prefers-reduced-motion:reduce) { .clipflow-search *,.clipflow-search *::before { animation:none !important; transition:none !important; } }

@@ -5,6 +5,7 @@ These screenshots use synthetic local API data. They demonstrate layout and cont
 ## Checks
 
 - 139 automated tests passed; none failed or skipped.
+- Legacy CSS declaration lengths now reference shared primitive tokens. A before/after browser comparison across all 12 desktop pages confirmed identical computed dimensions, typography, spacing, colors and transforms. Media-query thresholds remain literal because CSS custom properties are not supported in media conditions.
 - `npm install` and `npm run build` completed.
 - PostgreSQL and isolated local Redis integration passed: scheduling, duplicate prevention, spacing, cancellation, and provider dispatch using fixtures. Posted URLs and activity records were persisted. No social platform received a test post.
 - All 12 pages were captured at 1366x768, 1920x1080 and 390x844. No JavaScript errors or horizontal document overflow occurred.

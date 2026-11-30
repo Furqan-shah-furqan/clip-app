@@ -46,13 +46,13 @@
 :root body[data-cf-theme] :is(input,textarea)::placeholder { color:var(--cf-muted); opacity:1; }
 :root body[data-cf-theme] :is(.scene,.scene-grid) { display:none; }
 :root body[data-cf-theme] :is(.workspace-sidebar-toggle,.workspace-sidebar-close) {
-  width:35px !important; height:35px !important; border-radius:50% !important;
+  width:var(--length-35px) !important; height:var(--length-35px) !important; border-radius:var(--length-50percent) !important;
   background:var(--cf-inverse) !important; color:var(--cf-on-inverse) !important;
   border:0 !important; box-shadow:none !important; display:grid; place-items:center;
 }
-body.home-page .home-main-container { position:relative; padding:10px !important; }
-body.home-page .home-topbar { position:absolute; inset:10px auto auto 10px; padding:0 !important; }
-body.home-page .home-content-scroll { padding:45px 0 10px !important; }
+body.home-page .home-main-container { position:relative; padding:var(--length-10px) !important; }
+body.home-page .home-topbar { position:absolute; inset:var(--length-10px) auto auto var(--length-10px); padding:0 !important; }
+body.home-page .home-content-scroll { padding:var(--length-45px) 0 var(--length-10px) !important; }
 body.home-page .hero-reference { padding-top:0; }
 body.home-page .cf-back-control { display:none; }
 :root body[data-cf-theme] .hero-reference .clip-card-wrap { background:var(--cf-inverse); color:var(--cf-on-inverse); }
@@ -60,7 +60,7 @@ body.home-page .cf-back-control { display:none; }
 :root body[data-cf-theme] .hero-reference .clip-card-pct { color:var(--cf-on-inverse); }
 :root body[data-cf-theme] .hero-reference .clip-card-track { stroke:var(--cf-inverse-muted); opacity:.2; }
 :root body[data-cf-theme] .hero-reference .clip-card-wrap #heroLoadingStatus { background:var(--cf-inverse); color:var(--cf-on-inverse); }
-:root body[data-cf-theme] .hero-reference .clip-card-wrap #smartClipBtn { background:var(--cf-action) !important; color:white; }
+:root body[data-cf-theme] .hero-reference .clip-card-wrap #smartClipBtn { background:var(--cf-action) !important; color:var(--palette-cream); }
 :root body[data-cf-theme] .hero-reference .cf-search-input { background:var(--cf-bg) !important; color:var(--cf-ink) !important; }
 :root body[data-cf-theme] .hero-reference .cf-search-icon { color:var(--cf-ink); }
 :root body[data-cf-theme] .hero-reference .cf-search-icon :is(path,circle,line) { stroke:currentColor; }
@@ -69,77 +69,77 @@ body.home-page .cf-back-control { display:none; }
 :root body[data-cf-theme] .expected-output-card :is(h2,h3,p,.expected-output-kicker) { color:inherit; }
 :root body[data-cf-theme] #clipEditorDialog .clip-editor-option-row { background:var(--cf-inverse); color:var(--cf-on-inverse); }
 :root body[data-cf-theme] #clipEditorDialog .clip-editor-option-row button { background:var(--cf-inverse); color:var(--cf-on-inverse); }
-:root body[data-cf-theme] #clipEditorDialog .clip-editor-option-row :is(.clip-editor-generate,.is-active) { background:var(--cf-action); color:white; }
+:root body[data-cf-theme] #clipEditorDialog .clip-editor-option-row :is(.clip-editor-generate,.is-active) { background:var(--cf-action); color:var(--palette-cream); }
 /* A separate masked border turns without rotating progress values or the actual arc. */
 .hero-reference .clip-card-ring::before {
-  content:""; position:absolute; inset:0; border-radius:50%; padding:3px;
+  content:""; position:absolute; inset:0; border-radius:var(--length-50percent); padding:var(--length-3px);
   background:conic-gradient(from 0deg,var(--palette-amber),var(--palette-iris),var(--palette-amber));
   mask:linear-gradient(var(--palette-cream) 0 0) content-box,linear-gradient(var(--palette-cream) 0 0);
   mask-composite:exclude; pointer-events:none;
 }
 .hero-reference[data-loading="true"] .clip-card-ring::before { animation:cf-ring-turn 6s linear infinite; }
 @keyframes cf-ring-turn { to { transform:rotate(360deg); } }
-.hero-reference .clip-card-loading { --speed-of-animation:2.4s; gap:5px; overflow:hidden; }
-.hero-reference .clip-card-loading span { flex:0 1 9px; width:9px; min-width:3px; height:54px; border-radius:5px; animation-duration:2.4s; }
+.hero-reference .clip-card-loading { --speed-of-animation:2.4s; gap:var(--length-5px); overflow:hidden; }
+.hero-reference .clip-card-loading span { flex:0 1 var(--length-9px); width:var(--length-9px); min-width:var(--length-3px); height:var(--length-54px); border-radius:var(--length-5px); animation-duration:2.4s; }
 .hero-reference:not([data-loading="true"]) .clip-card-loading span { animation:none; transform:scaleY(.35); }
 .hero-reference:not([data-loading="true"]) .clip-card-loading span:nth-child(3n) { transform:scaleY(.65); }
 .hero-reference:not([data-loading="true"]) .clip-card-loading span:nth-child(3n + 1) { transform:scaleY(.2); }
-:root body[data-cf-theme] button:focus-visible,:root body[data-cf-theme] a:focus-visible { outline:2px solid var(--palette-iris); outline-offset:3px; }
+:root body[data-cf-theme] button:focus-visible,:root body[data-cf-theme] a:focus-visible { outline:var(--length-2px) solid var(--palette-iris); outline-offset:var(--length-3px); }
 @media(prefers-reduced-motion:reduce) {
   .hero-reference .clip-card-ring::before,.hero-reference .clip-card-loading span { animation:none !important; }
 }
 
 /* Requested toolbar and facecam adjustments on the restored editor. */
 :root body[data-cf-theme] #clipEditorDialog .clip-editor-option-row {
-  box-sizing:border-box; width:calc(100% - 20px); max-width:none; margin:10px !important;
-  border-radius:35px; padding:10px; gap:8px; display:flex; align-items:center; flex-wrap:wrap;
+  box-sizing:border-box; width:calc(var(--length-100percent) - var(--length-20px)); max-width:none; margin:var(--length-10px) !important;
+  border-radius:var(--length-35px); padding:var(--length-10px); gap:var(--length-8px); display:flex; align-items:center; flex-wrap:wrap;
   background:var(--palette-cream); color:var(--palette-ink); border:0; flex-shrink:0;
 }
 #clipEditorDialog #clipEditorSourceName { display:none !important; }
 :root body[data-cf-theme] #clipEditorDialog .clip-editor-toggle { color:var(--palette-ink) !important; white-space:nowrap; }
 #clipEditorDialog #dualViewEnabled {
-  appearance:none; position:relative; display:inline-block; width:30px !important; height:30px !important;
-  min-width:30px; min-height:30px; margin:0; padding:0; border:2px solid var(--palette-iris) !important;
-  border-radius:5px !important; background:var(--palette-cream); cursor:pointer; flex:0 0 30px;
+  appearance:none; position:relative; display:inline-block; width:var(--length-30px) !important; height:var(--length-30px) !important;
+  min-width:var(--length-30px); min-height:var(--length-30px); margin:0; padding:0; border:var(--length-2px) solid var(--palette-iris) !important;
+  border-radius:var(--length-5px) !important; background:var(--palette-cream); cursor:pointer; flex:0 0 var(--length-30px);
 }
 #clipEditorDialog #dualViewEnabled:checked { background:linear-gradient(135deg,var(--palette-iris),var(--palette-iris)); }
-#clipEditorDialog #dualViewEnabled:checked::after { content:""; position:absolute; left:8px; top:3px; width:8px; height:15px; border:solid white; border-width:0 3px 3px 0; transform:rotate(45deg); }
+#clipEditorDialog #dualViewEnabled:checked::after { content:""; position:absolute; left:var(--length-8px); top:var(--length-3px); width:var(--length-8px); height:var(--length-15px); border:solid var(--palette-cream); border-width:0 var(--length-3px) var(--length-3px) 0; transform:rotate(45deg); }
 :root body[data-cf-theme] #clipEditorDialog .clip-editor-option-row button {
-  border-radius:20px; white-space:nowrap; flex-shrink:0; background:var(--palette-cream); color:var(--palette-ink);
-  box-shadow:-2px 3px 10px color-mix(in srgb,var(--palette-iris) 14.12%,transparent),2px 3px 10px color-mix(in srgb,var(--palette-orchid) 12.55%,transparent);
+  border-radius:var(--length-20px); white-space:nowrap; flex-shrink:0; background:var(--palette-cream); color:var(--palette-ink);
+  box-shadow:var(--length-negative-2px) var(--length-3px) var(--length-10px) color-mix(in srgb,var(--palette-iris) var(--length-14point-12percent),transparent),var(--length-2px) var(--length-3px) var(--length-10px) color-mix(in srgb,var(--palette-orchid) var(--length-12point-55percent),transparent);
 }
-:root body[data-cf-theme] #clipEditorDialog .clip-editor-option-row :is(.is-active,.clip-editor-generate) { background:var(--cf-action); color:white; }
-#clipEditorDialog .clip-editor-top-crops { display:flex; gap:6px; flex-wrap:wrap; }
-#clipEditorDialog .clip-editor-actions { display:flex; gap:8px; margin-left:auto; flex:0 0 auto; }
-:root body[data-cf-theme] #clipEditorDialog .clip-editor-close { position:static !important; inset:auto !important; transform:none !important; margin:0; flex:0 0 40px; width:40px; height:40px; min-width:40px; padding:0; }
-:root body[data-cf-theme] #clipEditorDialog .clip-editor-option-row .editor-icon-button { width:40px; height:40px; min-width:40px; min-height:40px; flex:0 0 40px; border-radius:10px; padding:8px; display:grid; place-items:center; }
-#clipEditorDialog .editor-icon-button svg { width:24px; height:24px; display:block; }
-#clipEditorDialog :is(.editor-youtube-inset,.dual-crop-box.is-inset) { border-radius:15px; }
+:root body[data-cf-theme] #clipEditorDialog .clip-editor-option-row :is(.is-active,.clip-editor-generate) { background:var(--cf-action); color:var(--palette-cream); }
+#clipEditorDialog .clip-editor-top-crops { display:flex; gap:var(--length-6px); flex-wrap:wrap; }
+#clipEditorDialog .clip-editor-actions { display:flex; gap:var(--length-8px); margin-left:auto; flex:0 0 auto; }
+:root body[data-cf-theme] #clipEditorDialog .clip-editor-close { position:static !important; inset:auto !important; transform:none !important; margin:0; flex:0 0 var(--length-40px); width:var(--length-40px); height:var(--length-40px); min-width:var(--length-40px); padding:0; }
+:root body[data-cf-theme] #clipEditorDialog .clip-editor-option-row .editor-icon-button { width:var(--length-40px); height:var(--length-40px); min-width:var(--length-40px); min-height:var(--length-40px); flex:0 0 var(--length-40px); border-radius:var(--length-10px); padding:var(--length-8px); display:grid; place-items:center; }
+#clipEditorDialog .editor-icon-button svg { width:var(--length-24px); height:var(--length-24px); display:block; }
+#clipEditorDialog :is(.editor-youtube-inset,.dual-crop-box.is-inset) { border-radius:var(--length-15px); }
 #clipEditorDialog .editor-youtube-inset { border:0; overflow:hidden; }
 #phoneFacecamDragLayer { position:absolute; inset:0; pointer-events:none; z-index:10; }
-#phoneFacecamDragLayer [data-facecam-move] { position:absolute; pointer-events:auto; cursor:move; touch-action:none; border-radius:15px; }
-#phoneFacecamDragLayer [data-facecam-move]:hover { outline:2px solid var(--palette-iris); }
+#phoneFacecamDragLayer [data-facecam-move] { position:absolute; pointer-events:auto; cursor:move; touch-action:none; border-radius:var(--length-15px); }
+#phoneFacecamDragLayer [data-facecam-move]:hover { outline:var(--length-2px) solid var(--palette-iris); }
 #phoneFacecamDragLayer [hidden],#clipEditorDialog .editor-youtube-inset[hidden] { display:none !important; }
 
 /* Home workspace height is shared 40/60 between source setup and clip results. */
 body.home-page .home-content-scroll { padding:0 !important; overflow:hidden; }
-body.home-page #viewGenerate.is-active { display:grid !important; grid-template-rows:minmax(0,2fr) minmax(0,3fr); gap:10px; height:100%; flex:1; min-height:0; }
-body.home-page #viewGenerate .hero-reference { height:100%; min-height:0; padding:0; margin:0; }
-body.home-page #viewGenerate #heroInputCard { height:100%; min-height:0; }
-body.home-page #viewGenerate :is(.clip-card-wrap,.hero-showcase,.hero-media-card) { height:100%; min-height:0; border-radius:35px !important; }
-body.home-page .created-clips-strip { height:100%; min-height:0; margin:0 !important; padding:0 !important; }
-body.home-page #expectedOutputCard { position:relative; height:100% !important; min-height:0; margin:0 !important; padding-top:60px !important; box-sizing:border-box; overflow:hidden; }
-body.home-page #expectedOutputCard .created-clips-strip-head { position:absolute; top:10px; left:10px; width:300px; max-width:calc(100% - 20px); margin:0 !important; padding:0; display:flex; align-items:center; justify-content:space-between; gap:8px; }
-body.home-page #expectedOutputCard .created-clips-strip-head h3 { font-size:18px; white-space:nowrap; }
-body.home-page #expectedOutputCard .created-clips-actions { display:flex; gap:6px; }
+body.home-page #viewGenerate.is-active { display:grid !important; grid-template-rows:minmax(0,2fr) minmax(0,3fr); gap:var(--length-10px); height:var(--length-100percent); flex:1; min-height:0; }
+body.home-page #viewGenerate .hero-reference { height:var(--length-100percent); min-height:0; padding:0; margin:0; }
+body.home-page #viewGenerate #heroInputCard { height:var(--length-100percent); min-height:0; }
+body.home-page #viewGenerate :is(.clip-card-wrap,.hero-showcase,.hero-media-card) { height:var(--length-100percent); min-height:0; border-radius:var(--length-35px) !important; }
+body.home-page .created-clips-strip { height:var(--length-100percent); min-height:0; margin:0 !important; padding:0 !important; }
+body.home-page #expectedOutputCard { position:relative; height:var(--length-100percent) !important; min-height:0; margin:0 !important; padding-top:var(--length-60px) !important; box-sizing:border-box; overflow:hidden; }
+body.home-page #expectedOutputCard .created-clips-strip-head { position:absolute; top:var(--length-10px); left:var(--length-10px); width:var(--length-300px); max-width:calc(var(--length-100percent) - var(--length-20px)); margin:0 !important; padding:0; display:flex; align-items:center; justify-content:space-between; gap:var(--length-8px); }
+body.home-page #expectedOutputCard .created-clips-strip-head h3 { font-size:var(--length-18px); white-space:nowrap; }
+body.home-page #expectedOutputCard .created-clips-actions { display:flex; gap:var(--length-6px); }
 body.home-page #expectedOutputCard :is(.clip-card,.smart-clip-card,.smart-clip-media) { border:0 !important; outline:0 !important; box-shadow:none !important; }
 /* The conic animation is masked by the existing progress strokes, not an outer ring. */
 .hero-reference .clip-card-ring::before { content:none; }
-.hero-reference .clip-card-ring #clipCardProgressMask .clip-card-seg { stroke:white; }
-.clip-card-progress-colors { width:140px; height:140px; background:conic-gradient(var(--palette-ink),var(--palette-iris) 5%,var(--palette-ink) 14%,var(--palette-ink) 50%,var(--palette-orchid) 60%,var(--palette-ink) 64%); filter:brightness(1.3); }
+.hero-reference .clip-card-ring #clipCardProgressMask .clip-card-seg { stroke:var(--palette-cream); }
+.clip-card-progress-colors { width:var(--length-140px); height:var(--length-140px); background:conic-gradient(var(--palette-ink),var(--palette-iris) var(--length-5percent),var(--palette-ink) var(--length-14percent),var(--palette-ink) var(--length-50percent),var(--palette-orchid) var(--length-60percent),var(--palette-ink) var(--length-64percent)); filter:brightness(1.3); }
 .hero-reference[data-loading="true"] .clip-card-progress-colors { animation:cf-ring-turn 4s linear infinite; }
-#clipEditorDialog #dualViewEnabled { width:20px !important; height:20px !important; min-width:20px; min-height:20px; flex-basis:20px; }
-#clipEditorDialog #dualViewEnabled:checked::after { left:4px; top:1px; width:5px; height:10px; border-width:0 2px 2px 0; }
+#clipEditorDialog #dualViewEnabled { width:var(--length-20px) !important; height:var(--length-20px) !important; min-width:var(--length-20px); min-height:var(--length-20px); flex-basis:var(--length-20px); }
+#clipEditorDialog #dualViewEnabled:checked::after { left:var(--length-4px); top:var(--length-1px); width:var(--length-5px); height:var(--length-10px); border-width:0 var(--length-2px) var(--length-2px) 0; }
 @media(prefers-reduced-motion:reduce) { .hero-reference .clip-card-progress-colors { animation:none !important; } }
 
 /* Canonical theme values. Component styles consume these tokens in both modes. */
@@ -157,4 +157,428 @@ body.home-page #expectedOutputCard :is(.clip-card,.smart-clip-card,.smart-clip-m
   --cf-ink:var(--palette-ink); --cf-muted:var(--palette-night);
   --cf-inverse:var(--palette-night); --cf-on-inverse:var(--palette-cream); --cf-inverse-muted:var(--palette-cream);
   color-scheme:light;
+}
+
+/* Primitive lengths preserve legacy geometry; shared control tokens provide semantic dimensions. */
+:root {
+  --length-negative-point-025em:-.025em;
+  --length-negative-point-02em:-.02em;
+  --length-negative-point-035em:-.035em;
+  --length-negative-point-06em:-.06em;
+  --length-negative-point-5px:-.5px;
+  --length-negative-0point-01em:-0.01em;
+  --length-negative-0point-025em:-0.025em;
+  --length-negative-0point-02em:-0.02em;
+  --length-negative-0point-035em:-0.035em;
+  --length-negative-0point-03em:-0.03em;
+  --length-negative-0point-04em:-0.04em;
+  --length-negative-0point-05em:-0.05em;
+  --length-negative-100percent:-100%;
+  --length-negative-12px:-12px;
+  --length-negative-155percent:-155%;
+  --length-negative-15px:-15px;
+  --length-negative-16px:-16px;
+  --length-negative-185percent:-185%;
+  --length-negative-1px:-1px;
+  --length-negative-2point-5px:-2.5px;
+  --length-negative-20px:-20px;
+  --length-negative-24px:-24px;
+  --length-negative-2px:-2px;
+  --length-negative-3px:-3px;
+  --length-negative-40px:-40px;
+  --length-negative-4px:-4px;
+  --length-negative-50percent:-50%;
+  --length-negative-5px:-5px;
+  --length-negative-6px:-6px;
+  --length-negative-7px:-7px;
+  --length-negative-80px:-80px;
+  --length-negative-8px:-8px;
+  --length-point-01em:.01em;
+  --length-point-025em:.025em;
+  --length-point-02em:.02em;
+  --length-point-04em:.04em;
+  --length-point-06em:.06em;
+  --length-point-08em:.08em;
+  --length-point-12em:.12em;
+  --length-point-15em:.15em;
+  --length-point-54rem:.54rem;
+  --length-point-62rem:.62rem;
+  --length-point-66rem:.66rem;
+  --length-point-68rem:.68rem;
+  --length-point-72rem:.72rem;
+  --length-point-74rem:.74rem;
+  --length-point-76rem:.76rem;
+  --length-point-78rem:.78rem;
+  --length-point-7rem:.7rem;
+  --length-point-82rem:.82rem;
+  --length-point-84rem:.84rem;
+  --length-point-86rem:.86rem;
+  --length-point-88rem:.88rem;
+  --length-point-8rem:.8rem;
+  --length-point-92rem:.92rem;
+  --length-point-94rem:.94rem;
+  --length-point-96rem:.96rem;
+  --length-point-9rem:.9rem;
+  --length-0percent:0%;
+  --length-0point-01em:0.01em;
+  --length-0point-02em:0.02em;
+  --length-0point-04em:0.04em;
+  --length-0point-05em:0.05em;
+  --length-0point-06em:0.06em;
+  --length-0point-08em:0.08em;
+  --length-0point-12em:0.12em;
+  --length-0point-15em:0.15em;
+  --length-0point-1em:0.1em;
+  --length-0point-28em:0.28em;
+  --length-0point-45em:0.45em;
+  --length-0point-58rem:0.58rem;
+  --length-0point-5px:0.5px;
+  --length-0point-64rem:0.64rem;
+  --length-0point-65rem:0.65rem;
+  --length-0point-68rem:0.68rem;
+  --length-0point-72rem:0.72rem;
+  --length-0point-73rem:0.73rem;
+  --length-0point-74rem:0.74rem;
+  --length-0point-75rem:0.75rem;
+  --length-0point-78rem:0.78rem;
+  --length-0point-82rem:0.82rem;
+  --length-0point-84rem:0.84rem;
+  --length-0point-85rem:0.85rem;
+  --length-0point-86rem:0.86rem;
+  --length-0point-875rem:0.875rem;
+  --length-0point-88rem:0.88rem;
+  --length-0point-8px:0.8px;
+  --length-0point-8rem:0.8rem;
+  --length-0point-92rem:0.92rem;
+  --length-0point-94rem:0.94rem;
+  --length-0point-95rem:0.95rem;
+  --length-0point-96rem:0.96rem;
+  --length-0point-9rem:0.9rem;
+  --length-0px:0px;
+  --length-1point-02rem:1.02rem;
+  --length-1point-05rem:1.05rem;
+  --length-1point-05vw:1.05vw;
+  --length-1point-08rem:1.08rem;
+  --length-1point-15rem:1.15rem;
+  --length-1point-1rem:1.1rem;
+  --length-1point-25rem:1.25rem;
+  --length-1point-2em:1.2em;
+  --length-1point-35rem:1.35rem;
+  --length-1point-3rem:1.3rem;
+  --length-1point-4rem:1.4rem;
+  --length-1point-5dvh:1.5dvh;
+  --length-1point-5px:1.5px;
+  --length-1point-5rem:1.5rem;
+  --length-1point-75rem:1.75rem;
+  --length-1point-7px:1.7px;
+  --length-1point-7vw:1.7vw;
+  --length-1point-8rem:1.8rem;
+  --length-1point-9rem:1.9rem;
+  --length-10percent:10%;
+  --length-10point-20percent:10.20%;
+  --length-10point-5px:10.5px;
+  --length-10point-98percent:10.98%;
+  --length-100percent:100%;
+  --length-1000px:1000px;
+  --length-100dvh:100dvh;
+  --length-100px:100px;
+  --length-100vh:100vh;
+  --length-100vw:100vw;
+  --length-1024px:1024px;
+  --length-1040px:1040px;
+  --length-1080px:1080px;
+  --length-10px:10px;
+  --length-11percent:11%;
+  --length-11point-25px:11.25px;
+  --length-11point-5px:11.5px;
+  --length-110px:110px;
+  --length-1120px:1120px;
+  --length-112px:112px;
+  --length-113px:113px;
+  --length-114px:114px;
+  --length-116px:116px;
+  --length-1180px:1180px;
+  --length-118px:118px;
+  --length-11px:11px;
+  --length-12percent:12%;
+  --length-12point-55percent:12.55%;
+  --length-12point-5px:12.5px;
+  --length-120px:120px;
+  --length-122px:122px;
+  --length-1240px:1240px;
+  --length-125px:125px;
+  --length-128px:128px;
+  --length-12px:12px;
+  --length-13point-33percent:13.33%;
+  --length-13point-5px:13.5px;
+  --length-130px:130px;
+  --length-132px:132px;
+  --length-135px:135px;
+  --length-13px:13px;
+  --length-14percent:14%;
+  --length-14point-12percent:14.12%;
+  --length-140percent:140%;
+  --length-140px:140px;
+  --length-145px:145px;
+  --length-146px:146px;
+  --length-148px:148px;
+  --length-14px:14px;
+  --length-15percent:15%;
+  --length-150px:150px;
+  --length-1540px:1540px;
+  --length-154px:154px;
+  --length-15px:15px;
+  --length-16percent:16%;
+  --length-16point-86percent:16.86%;
+  --length-16point-8px:16.8px;
+  --length-160px:160px;
+  --length-162px:162px;
+  --length-1680px:1680px;
+  --length-16px:16px;
+  --length-17percent:17%;
+  --length-170px:170px;
+  --length-17px:17px;
+  --length-18percent:18%;
+  --length-180percent:180%;
+  --length-180px:180px;
+  --length-182px:182px;
+  --length-18px:18px;
+  --length-190px:190px;
+  --length-196px:196px;
+  --length-19px:19px;
+  --length-1px:1px;
+  --length-1rem:1rem;
+  --length-2percent:2%;
+  --length-2point-06rem:2.06rem;
+  --length-2point-1rem:2.1rem;
+  --length-2point-2rem:2.2rem;
+  --length-2point-4vw:2.4vw;
+  --length-2point-5percent:2.5%;
+  --length-2point-5px:2.5px;
+  --length-2point-5rem:2.5rem;
+  --length-2point-75rem:2.75rem;
+  --length-2point-7rem:2.7rem;
+  --length-20percent:20%;
+  --length-20point-00percent:20.00%;
+  --length-200percent:200%;
+  --length-200px:200px;
+  --length-20px:20px;
+  --length-210px:210px;
+  --length-212px:212px;
+  --length-218px:218px;
+  --length-21px:21px;
+  --length-22percent:22%;
+  --length-220px:220px;
+  --length-226px:226px;
+  --length-22px:22px;
+  --length-23percent:23%;
+  --length-230px:230px;
+  --length-236px:236px;
+  --length-24percent:24%;
+  --length-240px:240px;
+  --length-242px:242px;
+  --length-24px:24px;
+  --length-25percent:25%;
+  --length-25point-10percent:25.10%;
+  --length-250px:250px;
+  --length-256px:256px;
+  --length-25dvh:25dvh;
+  --length-25px:25px;
+  --length-26percent:26%;
+  --length-260px:260px;
+  --length-26px:26px;
+  --length-270px:270px;
+  --length-27px:27px;
+  --length-28percent:28%;
+  --length-280px:280px;
+  --length-285px:285px;
+  --length-286px:286px;
+  --length-28px:28px;
+  --length-2dvh:2dvh;
+  --length-2px:2px;
+  --length-2rem:2rem;
+  --length-2vw:2vw;
+  --length-3percent:3%;
+  --length-3point-14percent:3.14%;
+  --length-3point-1rem:3.1rem;
+  --length-3point-2rem:3.2rem;
+  --length-3point-2vw:3.2vw;
+  --length-3point-3vw:3.3vw;
+  --length-3point-4rem:3.4rem;
+  --length-3point-4vw:3.4vw;
+  --length-3point-5vw:3.5vw;
+  --length-3point-75rem:3.75rem;
+  --length-3point-8vw:3.8vw;
+  --length-30percent:30%;
+  --length-300px:300px;
+  --length-301px:301px;
+  --length-303px:303px;
+  --length-307px:307px;
+  --length-308px:308px;
+  --length-30px:30px;
+  --length-31point-37percent:31.37%;
+  --length-310px:310px;
+  --length-312px:312px;
+  --length-314px:314px;
+  --length-315px:315px;
+  --length-31px:31px;
+  --length-32percent:32%;
+  --length-320px:320px;
+  --length-32px:32px;
+  --length-33point-33percent:33.33%;
+  --length-330px:330px;
+  --length-34percent:34%;
+  --length-340px:340px;
+  --length-34px:34px;
+  --length-35percent:35%;
+  --length-350px:350px;
+  --length-354px:354px;
+  --length-35dvh:35dvh;
+  --length-35px:35px;
+  --length-360px:360px;
+  --length-36ch:36ch;
+  --length-36px:36px;
+  --length-37point-65percent:37.65%;
+  --length-38percent:38%;
+  --length-380px:380px;
+  --length-38dvh:38dvh;
+  --length-38px:38px;
+  --length-390px:390px;
+  --length-3px:3px;
+  --length-3rem:3rem;
+  --length-3vw:3vw;
+  --length-4percent:4%;
+  --length-4point-2vw:4.2vw;
+  --length-4point-5percent:4.5%;
+  --length-40percent:40%;
+  --length-400px:400px;
+  --length-40px:40px;
+  --length-410percent:410%;
+  --length-42percent:42%;
+  --length-420px:420px;
+  --length-42px:42px;
+  --length-430px:430px;
+  --length-43px:43px;
+  --length-44px:44px;
+  --length-45percent:45%;
+  --length-45px:45px;
+  --length-46px:46px;
+  --length-48percent:48%;
+  --length-480px:480px;
+  --length-48px:48px;
+  --length-4px:4px;
+  --length-4vw:4vw;
+  --length-5percent:5%;
+  --length-5point-8vw:5.8vw;
+  --length-50percent:50%;
+  --length-500px:500px;
+  --length-50px:50px;
+  --length-51px:51px;
+  --length-52percent:52%;
+  --length-520px:520px;
+  --length-52px:52px;
+  --length-540px:540px;
+  --length-54px:54px;
+  --length-55percent:55%;
+  --length-55px:55px;
+  --length-56percent:56%;
+  --length-56px:56px;
+  --length-58percent:58%;
+  --length-58px:58px;
+  --length-59px:59px;
+  --length-5dvh:5dvh;
+  --length-5px:5px;
+  --length-5rem:5rem;
+  --length-5vh:5vh;
+  --length-5vw:5vw;
+  --length-6percent:6%;
+  --length-6point-67percent:6.67%;
+  --length-60percent:60%;
+  --length-600px:600px;
+  --length-60ch:60ch;
+  --length-60dvh:60dvh;
+  --length-60px:60px;
+  --length-615px:615px;
+  --length-62percent:62%;
+  --length-620px:620px;
+  --length-62px:62px;
+  --length-63px:63px;
+  --length-64percent:64%;
+  --length-640px:640px;
+  --length-64dvh:64dvh;
+  --length-64px:64px;
+  --length-65percent:65%;
+  --length-65point-88percent:65.88%;
+  --length-650px:650px;
+  --length-65dvh:65dvh;
+  --length-65px:65px;
+  --length-65vh:65vh;
+  --length-660px:660px;
+  --length-66px:66px;
+  --length-68percent:68%;
+  --length-680px:680px;
+  --length-68px:68px;
+  --length-6px:6px;
+  --length-7percent:7%;
+  --length-7point-06percent:7.06%;
+  --length-7point-5px:7.5px;
+  --length-70percent:70%;
+  --length-70dvh:70dvh;
+  --length-70px:70px;
+  --length-70vh:70vh;
+  --length-72percent:72%;
+  --length-720px:720px;
+  --length-72px:72px;
+  --length-74percent:74%;
+  --length-74px:74px;
+  --length-75percent:75%;
+  --length-75dvh:75dvh;
+  --length-75px:75px;
+  --length-75vh:75vh;
+  --length-76percent:76%;
+  --length-760px:760px;
+  --length-76px:76px;
+  --length-78percent:78%;
+  --length-78point-4px:78.4px;
+  --length-780px:780px;
+  --length-78px:78px;
+  --length-78vh:78vh;
+  --length-7px:7px;
+  --length-8percent:8%;
+  --length-8point-5px:8.5px;
+  --length-80percent:80%;
+  --length-80ch:80ch;
+  --length-80px:80px;
+  --length-80vw:80vw;
+  --length-82percent:82%;
+  --length-820px:820px;
+  --length-82px:82px;
+  --length-84percent:84%;
+  --length-85percent:85%;
+  --length-86percent:86%;
+  --length-860px:860px;
+  --length-87percent:87%;
+  --length-88percent:88%;
+  --length-88px:88px;
+  --length-8px:8px;
+  --length-9percent:9%;
+  --length-9point-5px:9.5px;
+  --length-90percent:90%;
+  --length-900px:900px;
+  --length-90dvh:90dvh;
+  --length-90px:90px;
+  --length-90vh:90vh;
+  --length-90vw:90vw;
+  --length-92percent:92%;
+  --length-92vw:92vw;
+  --length-94vw:94vw;
+  --length-95percent:95%;
+  --length-95px:95px;
+  --length-96percent:96%;
+  --length-960px:960px;
+  --length-97dvh:97dvh;
+  --length-98point-4px:98.4px;
+  --length-9999px:9999px;
+  --length-999px:999px;
+  --length-9px:9px;
 }
