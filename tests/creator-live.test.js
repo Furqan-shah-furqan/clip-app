@@ -11,7 +11,7 @@ function load(name, deps, extra = {}) {
   const file = path.resolve(__dirname, '../server/services', name + '.js');
   const real = createRequire(file);
   const context = vm.createContext({ require: n => deps[n] || (n.includes('creatorActivityService') ? { recordActivity: async () => {} } : real(n)), module: { exports: {} },
-    process: { env: {} }, console: { warn() {} }, URL, setTimeout, clearTimeout, setInterval, clearInterval, ...extra });
+    process: { env: {} }, console: { warn() {}, info() {} }, URL, setTimeout, clearTimeout, setInterval, clearInterval, ...extra });
   vm.runInContext(fs.readFileSync(file, 'utf8'), context);
   return context;
 }
@@ -251,6 +251,15 @@ test('cheap live discovery verifies the owner and uses videos.list instead of se
   const result = await h.module.exports.findChannelLive(channelId);
   assert.equal(result.is_live, true); assert.equal(result.channel_id, channelId);
   assert.equal(calls.length, 2); assert.ok(calls.every(url => !url.includes('/search')));
+});
+
+test('offline discovery logs the public API response without logging the request key', async () => {
+  const logs=[], channelId='UC'+'a'.repeat(22);
+  const response={items:[{id:'testVideo01',snippet:{channelId,liveBroadcastContent:'none'}}]};
+  const h=load('liveCaptureService',{axios:{get:async url=>({data:url.includes('/channel/')?'"videoId":"testVideo01"':response})}},
+    {process:{env:{YOUTUBE_API_KEY:'private-api-key'}},console:{info:(...args)=>logs.push(args.join(' ')),warn(){}}});
+  assert.equal(await h.module.exports.findChannelLive(channelId),null);
+  assert.equal(logs.length,1);assert.ok(logs[0].includes(JSON.stringify(response)));assert.ok(!logs[0].includes('private-api-key'));
 });
 
 test('manual archive test records only 60 seconds and normal live mode rejects an archive', async () => {

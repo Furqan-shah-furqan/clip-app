@@ -65,12 +65,12 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   filter: blur(var(--length-20px));
   opacity: 0.8;
 
-  transition: all 2s;
-}
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
+}@media (hover: hover) and (pointer: fine) {
 .cf-search-main:hover > .cf-search-pink-mask {
 
   opacity: 0;
-}
+}}
 
 .cf-search-white {
   max-height: var(--length-63px);
@@ -94,14 +94,14 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   filter: brightness(1.4);
   background-image: conic-gradient(
     color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-0percent),
-    var(--palette-iris),
+    var(--palette-amber),
     color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-8percent),
     color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-50percent),
-    var(--palette-orchid),
+    var(--palette-cream),
     color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-58percent)
   );
 
-  transition: all 2s;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
 }
 .cf-search-border {
   max-height: var(--length-59px);
@@ -124,14 +124,14 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   background-position: 0 0;
   background-image: conic-gradient(
     var(--palette-ink),
-    var(--palette-iris) var(--length-5percent),
+    var(--palette-amber) var(--length-5percent),
     var(--palette-ink) var(--length-14percent),
     var(--palette-ink) var(--length-50percent),
-    var(--palette-orchid) var(--length-60percent),
+    var(--palette-cream) var(--length-60percent),
     var(--palette-ink) var(--length-64percent)
   );
 
-  transition: all 2s;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
 }
 .cf-search-dark-border {
   max-height: var(--length-65px);
@@ -151,55 +151,55 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   background-position: 0 0;
   background-image: conic-gradient(
     color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent),
-    var(--palette-iris),
+    var(--palette-amber),
     color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-10percent),
     color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-50percent),
-    var(--palette-iris),
+    var(--palette-amber),
     color-mix(in srgb,var(--palette-ink) var(--length-0percent),transparent) var(--length-60percent)
   );
-  transition: all 2s;
-}
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
+}@media (hover: hover) and (pointer: fine) {
 .clipflow-search:hover > .cf-search-dark-border::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(262deg);
-}
+}}@media (hover: hover) and (pointer: fine) {
 .clipflow-search:hover > .cf-search-glow::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(240deg);
-}
+}}@media (hover: hover) and (pointer: fine) {
 .clipflow-search:hover > .cf-search-white::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(263deg);
-}
+}}@media (hover: hover) and (pointer: fine) {
 .clipflow-search:hover > .cf-search-border::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(250deg);
-}
+}}@media (hover: hover) and (pointer: fine) {
 
 .clipflow-search:hover > .cf-search-dark-border::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(-98deg);
-}
+}}@media (hover: hover) and (pointer: fine) {
 .clipflow-search:hover > .cf-search-glow::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(-120deg);
-}
+}}@media (hover: hover) and (pointer: fine) {
 .clipflow-search:hover > .cf-search-white::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(-97deg);
-}
+}}@media (hover: hover) and (pointer: fine) {
 .clipflow-search:hover > .cf-search-border::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(-110deg);
-}
+}}
 
 .clipflow-search:focus-within > .cf-search-dark-border::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(442deg);
-  transition: all 4s;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
 }
 .clipflow-search:focus-within > .cf-search-glow::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(420deg);
-  transition: all 4s;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
 }
 .clipflow-search:focus-within > .cf-search-white::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(443deg);
-  transition: all 4s;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
 }
 .clipflow-search:focus-within > .cf-search-border::before {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) rotate(430deg);
-  transition: all 4s;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
 }
 
 .cf-search-glow {
@@ -224,15 +224,15 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
 
   background-image: conic-gradient(
     var(--palette-ink),
-    var(--palette-iris) var(--length-5percent),
+    var(--palette-amber) var(--length-5percent),
     var(--palette-ink) var(--length-38percent),
     var(--palette-ink) var(--length-50percent),
-    var(--palette-orchid) var(--length-60percent),
+    var(--palette-cream) var(--length-60percent),
     var(--palette-ink) var(--length-87percent)
   );
 
 
-  transition: all 2s;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
 }
 
 @keyframes cf-input-rotate {
@@ -278,7 +278,7 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
   overflow: hidden;
 
   border-radius: var(--length-10px);
-  background: linear-gradient(180deg, var(--palette-ink), var(--palette-ink), var(--palette-iris));
+  background: linear-gradient(180deg, var(--palette-ink), var(--palette-ink), var(--palette-amber));
   border: var(--length-1px) solid transparent;
 }
 .cf-search-filter-border {
@@ -329,6 +329,6 @@ MIT License, Copyright (c) Lakshay-art (Lakshay Gupta) */
 .cf-search-input { width:var(--length-100percent) !important; box-sizing:border-box; margin:0 !important; padding:0 var(--length-48px) !important; background:var(--palette-ink) !important; color:var(--palette-cream) !important; height:var(--length-56px) !important; border:0 !important; }
 .cf-search-icon { pointer-events:none; }
 .cf-search-icon svg { width:var(--length-24px);height:var(--length-24px); }
-.cf-search-main:focus-within { outline:var(--length-2px) solid var(--palette-iris); outline-offset:var(--length-3px); border-radius:var(--length-12px); }
-input:is([type=text],[type=url],[type=email],[type=password]):not(.cf-search-input),textarea { border:var(--length-1px) solid var(--palette-iris) !important; border-radius:var(--length-12px); background:var(--palette-ink); color:var(--palette-cream); box-shadow:var(--length-negative-2px) 0 var(--length-8px) color-mix(in srgb,var(--palette-iris) var(--length-31point-37percent),transparent),var(--length-2px) 0 var(--length-8px) color-mix(in srgb,var(--palette-orchid) var(--length-25point-10percent),transparent); }
+.cf-search-main:focus-within { outline:var(--length-2px) solid var(--palette-amber); outline-offset:var(--length-3px); border-radius:var(--length-12px); }
+input:is([type=text],[type=url],[type=email],[type=password]):not(.cf-search-input),textarea { border:var(--length-1px) solid var(--palette-amber) !important; border-radius:var(--length-12px); background:var(--palette-ink); color:var(--palette-cream); box-shadow:var(--length-negative-2px) 0 var(--length-8px) color-mix(in srgb,var(--palette-amber) var(--length-31point-37percent),transparent),var(--length-2px) 0 var(--length-8px) color-mix(in srgb,var(--palette-orchid) var(--length-25point-10percent),transparent); }
 @media(prefers-reduced-motion:reduce) { .clipflow-search *,.clipflow-search *::before { animation:none !important; transition:none !important; } }

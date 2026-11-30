@@ -55,6 +55,7 @@
       menu.style.maxHeight=`${Math.max(80,Math.min(320,above?roomAbove:roomBelow))}px`;
       menu.style.left=`${Math.max(8,Math.min(rect.left,innerWidth-parseFloat(menu.style.width)-8))}px`;
       menu.style.top=above?'auto':`${rect.bottom+6}px`; menu.style.bottom=above?`${innerHeight-rect.top+6}px`:'auto';
+      menu.style.transformOrigin=above?'center bottom':'center top';
       menu.hidden=false;opened=instance;button.setAttribute('aria-expanded','true');
       (menu.querySelector('[aria-selected=true]:not([aria-disabled=true])') || menu.querySelector('[role=option]:not([aria-disabled=true])'))?.focus();
     }

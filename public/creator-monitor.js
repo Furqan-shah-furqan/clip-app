@@ -156,15 +156,15 @@
     liveToggle.dataset.active = String(Boolean(channel.liveClippingEnabled));
     liveToggle.setAttribute("aria-pressed", String(Boolean(channel.liveClippingEnabled)));
     const liveText = !channel.active ? "Monitoring paused" : !channel.liveClippingEnabled ? "Live clipping disabled"
-      : ({ LIVE: "Live now · sampling short sections", UPCOMING: "Scheduled · waiting to start", ENDED: "Stream ended", ERROR: "Live check needs attention" })[channel.liveStatus] || "Waiting for a live stream";
-    liveControls.append(liveToggle, make("span", "creator-upload-meta", liveText));
+      : ({ LIVE: "Live now, sampling short sections", UPCOMING: "Scheduled, waiting to start", ENDED: "Stream ended", ERROR: "Live check needs attention" })[channel.liveStatus] || "Waiting for a live stream";
+    liveControls.append(liveToggle, make("span", channel.liveStatus === "LIVE" ? "creator-upload-meta live-badge" : "creator-upload-meta", liveText));
     const check = make('button', 'creator-action', 'Check live now'); check.type = 'button'; check.dataset.action = 'check-live'; check.dataset.channelId = channel.id;
     check.disabled = !channel.active || !channel.liveClippingEnabled; liveControls.append(check);
     if (channel.lastLiveCheckAt) liveControls.append(make('span','creator-upload-meta', `Last check: ${dateLabel(channel.lastLiveCheckAt)}`));
     card.append(liveControls);
     if (channel.liveError && channel.liveClippingEnabled) card.append(make("p", "creator-channel-error", channel.liveError));
     const automation = make('details', 'creator-auto-settings');
-    automation.append(make('summary', '', channel.autoPostEnabled ? 'Auto-posting: on · Edit settings' : 'Auto-posting: off · Set up'));
+    automation.append(make('summary', '', channel.autoPostEnabled ? 'Auto-posting: on, Edit settings' : 'Auto-posting: off, Set up'));
     const autoForm = make('form', 'creator-auto-form');
     autoForm.dataset.autoChannel = channel.id;
     const enableLabel = make('label', 'creator-auto-check');
@@ -179,7 +179,7 @@
       const label = make('label', 'creator-auto-check');
       const checkbox = make('input'); checkbox.type = 'checkbox'; checkbox.name = 'account'; checkbox.value = account.id;
       checkbox.checked = (settings.accountIds || []).includes(account.id);
-      label.append(checkbox, document.createTextNode(`${account.platform === 'YOUTUBE' ? 'YouTube' : 'Instagram'} · ${account.platformUsername || account.platformUserId || 'Connected account'}`));
+      label.append(checkbox, document.createTextNode(`${account.platform === 'YOUTUBE' ? 'YouTube' : 'Instagram'}, ${account.platformUsername || account.platformUserId || 'Connected account'}`));
       targets.append(label);
     }
     if (!supported.length) targets.append(make('p', '', 'Connect YouTube or Instagram in Publishing first.'));
@@ -231,7 +231,7 @@
       const row = renderUpload(video);
       for (const post of (channel.autoPosts || []).filter(post => post.automationKey?.startsWith(`${video.generationJob?.id}:`))) {
         const posting = make('div', 'creator-auto-post');
-        posting.append(make('span', '', `${post.platform === 'YOUTUBE' ? 'YouTube' : 'Instagram'} · ${post.status.toLowerCase()} · ${dateLabel(post.scheduledFor)}`));
+        posting.append(make('span', '', `${post.platform === 'YOUTUBE' ? 'YouTube' : 'Instagram'}, ${post.status.toLowerCase()}, ${dateLabel(post.scheduledFor)}`));
         if (post.errorMessage) posting.append(make('span', 'creator-channel-error', post.errorMessage));
         const link = make('a', '', post.status === 'PUBLISHED' && post.platform === 'YOUTUBE' ? 'View post' : 'Manage post');
         link.href = post.platformPostUrl && /^https:\/\/(www\.)?(youtube\.com|instagram\.com)\//.test(post.platformPostUrl) ? post.platformPostUrl : post.status === 'PUBLISHED' && post.platform === 'YOUTUBE' && /^[\w-]{11}$/.test(post.platformPostId || '') ? `https://www.youtube.com/watch?v=${post.platformPostId}` : '/publish.html';

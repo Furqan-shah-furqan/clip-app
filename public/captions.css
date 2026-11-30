@@ -25,7 +25,7 @@
   --accent: var(--palette-cream);
   --danger: var(--palette-amber);
   --success: var(--palette-cream);
-  --cyan: var(--palette-iris);
+  --cyan: var(--palette-amber);
 
   --gold-glow: 0 0 24px color-mix(in srgb,var(--palette-cream) 25%,transparent);
   --shadow-sm: 0 2px 8px color-mix(in srgb,var(--palette-ink) 35%,transparent);
@@ -156,14 +156,14 @@ body.caption-editor-page .scene-grid {
   font-weight:600;
   cursor: pointer;
   box-shadow: 0 var(--length-2px) var(--length-8px) color-mix(in srgb,var(--palette-ink) var(--length-30percent),transparent);
-  transition: all 0.2s ease;
-}
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-back-btn:hover {
   color: var(--primary-2);
   background: var(--palette-ink) !important;
   transform: translateX(var(--length-negative-1px));
-}
+}}
 
 .ce-back-arrow {
   font-size: var(--length-14px);
@@ -247,15 +247,15 @@ body.caption-editor-page .scene-grid {
   font-size: var(--length-11px);
   font-weight:600;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   box-shadow: 0 var(--length-2px) var(--length-8px) color-mix(in srgb,var(--palette-ink) var(--length-40percent),transparent);
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-sync-btn:hover {
   background: linear-gradient(135deg, color-mix(in srgb,var(--palette-cream) var(--length-28percent),transparent), color-mix(in srgb,var(--palette-cream) var(--length-15percent),transparent)) !important;
   transform: scale(1.04);
   box-shadow: 0 0 var(--length-14px) color-mix(in srgb,var(--palette-cream) var(--length-25percent),transparent);
-}
+}}
 
 .ce-topbar-right {
   display: flex;
@@ -277,7 +277,7 @@ body.caption-editor-page .scene-grid {
   font-size: var(--length-12px);
   font-weight:600;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   border: none !important;
   white-space: nowrap;
 }
@@ -293,13 +293,13 @@ body.caption-editor-page .scene-grid {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-btn--primary:hover,
 #saveAndBackBtn:hover {
   background: var(--palette-night) !important;
   color:var(--cf-ink);
-}
+}}
 
 .ce-btn--publish {
   background: linear-gradient(135deg, var(--palette-cream), var(--palette-cream)) !important;
@@ -310,13 +310,13 @@ body.caption-editor-page .scene-grid {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-btn--publish:hover {
   filter: brightness(1.1);
   transform: translateY(var(--length-negative-1px));
   box-shadow: 0 var(--length-4px) var(--length-18px) color-mix(in srgb,var(--palette-cream) var(--length-45percent),transparent);
-}
+}}
 
 .publish-dot {
   width: var(--length-7px);
@@ -472,16 +472,16 @@ body.caption-editor-page .scene-grid {
   letter-spacing: var(--length-0point-8px);
   line-height: 1.2;
   cursor: pointer;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   box-shadow: 0 var(--length-4px) var(--length-14px) color-mix(in srgb,var(--palette-ink) var(--length-50percent),transparent);
   user-select: none;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-quality-enhancer:hover {
   background: color-mix(in srgb,var(--palette-ink) var(--length-95percent),transparent);
   color:var(--cf-ink);
   transform: scale(1.06);
-}
+}}
 
 .ce-quality-enhancer.is-active {
   background: linear-gradient(135deg, color-mix(in srgb,var(--palette-cream) var(--length-25percent),transparent), color-mix(in srgb,var(--palette-cream) var(--length-12percent),transparent));
@@ -492,7 +492,7 @@ body.caption-editor-page .scene-grid {
 .quality-sparkle {
   color:var(--cf-ink);
   font-size: var(--length-11px);
-  animation: sparklePulse 2.2s ease-in-out infinite;
+  animation: sparklePulse 2.2s cubic-bezier(0.23,1,0.32,1) infinite;
 }
 
 @keyframes sparklePulse {
@@ -631,14 +631,14 @@ body.caption-editor-page .scene-grid {
   box-shadow: 0 var(--length-2px) var(--length-6px) color-mix(in srgb,var(--palette-ink) var(--length-60percent),transparent);
   z-index: 35;
   transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .cap-resize-handle:hover,
 .cap-resize-handle.is-active {
   transform: scale(1.35);
   background: var(--palette-cream);
   border-color: var(--palette-ink);
-}
+}}
 
 .cap-handle-tl {
   top: var(--length-negative-6px);
@@ -717,14 +717,14 @@ body.caption-editor-page .scene-grid {
   display: flex;
   align-items: center;
   gap: var(--length-4px);
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .caption-video-overlay:hover .cap-box-info,
 .caption-video-overlay.is-resizing .cap-box-info,
 .caption-video-overlay.is-dragging .cap-box-info {
   opacity: 1;
   transform: translateX(var(--length-negative-50percent)) scale(1.05);
-}
+}}
 
 .caption-video-text { white-space: normal !important; overflow-wrap: anywhere !important; }
 
@@ -845,12 +845,12 @@ body.caption-editor-page .scene-grid {
   border: none !important;
   border-radius: var(--length-25px) !important;
   color: var(--text);
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-btn--ghost:hover {
   color:var(--cf-ink);
   background: var(--panel-3);
-}
+}}
 
 .ce-btn--sm {
   padding: var(--length-5px) var(--length-12px);
@@ -879,11 +879,11 @@ body.caption-editor-page .scene-grid {
 .caption-segments-list::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.25);
   border-radius: var(--length-10px);
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .caption-segments-list::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.45);
-}
+}}
 
 /* Timeline Segment Entry */
 .timeline-entry {
@@ -907,7 +907,7 @@ body.caption-editor-page .scene-grid {
   border-radius: var(--length-50percent);
   background: var(--line-2);
   border: none !important;
-  transition: all 0.2s ease;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
 }
 
 .timeline-track {
@@ -933,12 +933,12 @@ body.caption-editor-page .scene-grid {
   grid-template-columns: var(--length-140px) 1fr var(--length-28px);
   gap: var(--length-12px);
   align-items: center;
-  transition: all 0.2s ease;
-}
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
+}@media (hover: hover) and (pointer: fine) {
 
 .caption-segment:hover {
   background: var(--panel-2);
-}
+}}
 
 .caption-segment.active {
   background: rgba(255, 255, 255, 0.08) !important;
@@ -1020,13 +1020,13 @@ body.caption-editor-page .scene-grid {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
-}
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
+}@media (hover: hover) and (pointer: fine) {
 
 .segment-delete-btn:hover {
   background: color-mix(in srgb,var(--palette-amber) var(--length-15percent),transparent);
   color: var(--danger);
-}
+}}
 
 .ce-loading-card {
   padding: var(--length-30px);
@@ -1105,11 +1105,11 @@ body.caption-editor-page .scene-grid {
 
 .ce-card::-webkit-scrollbar-track {
   background: transparent;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-card:hover {
   box-shadow: 0 var(--length-14px) var(--length-36px) color-mix(in srgb,var(--palette-ink) var(--length-60percent),transparent), inset 0 var(--length-1px) 0 color-mix(in srgb,var(--palette-cream) var(--length-6percent),transparent);
-}
+}}
 
 .ce-card-head {
   display: flex;
@@ -1245,11 +1245,11 @@ body.caption-editor-page .scene-grid {
   box-shadow: 0 0 var(--length-8px) color-mix(in srgb,var(--palette-cream) var(--length-60percent),transparent);
   cursor: pointer;
   transition: transform 0.15s ease;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-range::-webkit-slider-thumb:hover {
   transform: scale(1.2);
-}
+}}
 
 /* 35px BORDER RADIUS FOR MEDIUM CONTAINERS */
 .ce-pill-group {
@@ -1273,15 +1273,15 @@ body.caption-editor-page .scene-grid {
   font-size: var(--length-10px);
   font-weight:600;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   white-space: nowrap;
   text-align: center;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-pill-opt:hover {
   color: var(--text);
   background: color-mix(in srgb,var(--palette-cream) var(--length-5percent),transparent);
-}
+}}
 
 .ce-pill-opt.is-active {
   background: var(--palette-cream) !important;
@@ -1356,11 +1356,11 @@ body.caption-editor-page .scene-grid {
   cursor: pointer;
   transition: transform 0.12s ease;
   box-shadow: 0 var(--length-1px) var(--length-3px) color-mix(in srgb,var(--palette-ink) var(--length-40percent),transparent);
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .color-swatch-btn:hover {
   transform: scale(1.25);
-}
+}}
 
 .color-swatch-btn.active {
   box-shadow: 0 0 0 var(--length-2px) var(--palette-cream), 0 var(--length-2px) var(--length-6px) color-mix(in srgb,var(--palette-ink) var(--length-60percent),transparent);
@@ -1490,14 +1490,14 @@ body.caption-editor-page .scene-grid {
   font-size: var(--length-10px);
   font-weight:600;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   text-align: center;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .duration-btn:hover {
   color: var(--text);
   background: color-mix(in srgb,var(--palette-cream) var(--length-5percent),transparent);
-}
+}}
 
 .duration-btn.active {
   background: var(--palette-cream) !important;
@@ -1559,18 +1559,18 @@ body.caption-editor-page .scene-grid {
   justify-content: center !important;
   gap: var(--length-3px) !important;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   user-select: none;
   overflow: hidden;
   position: relative;
   box-sizing: border-box !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .preset-card:hover {
   background: var(--palette-ink) !important;
   border-color: color-mix(in srgb,var(--palette-cream) var(--length-22percent),transparent) !important;
   transform: translateY(var(--length-negative-1px));
-}
+}}
 
 .preset-card--active,
 .preset-card.is-active {
@@ -1630,14 +1630,14 @@ body.caption-editor-page .scene-grid {
   justify-content: center;
   gap: var(--length-6px);
   cursor: pointer;
-  transition: all 0.2s ease;
-}
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-btn--export-hero:hover {
   filter: brightness(1.08);
   transform: translateY(var(--length-negative-1px));
   box-shadow: 0 var(--length-4px) var(--length-24px) color-mix(in srgb,var(--palette-cream) var(--length-55percent),transparent);
-}
+}}
 
 /* ═══════════════════════════════════════════════════════════
    CAPTION ANIMATIONS (CSS Keyframes for Editor Preview)
@@ -1761,16 +1761,16 @@ body.caption-editor-page .scene-grid {
 @keyframes capNeon {
   0% {
     opacity: 0;
-    filter: brightness(4) drop-shadow(0 0 var(--length-16px) var(--palette-iris));
+    filter: brightness(4) drop-shadow(0 0 var(--length-16px) var(--palette-amber));
     transform: scale(1.1);
   }
   40% {
     opacity: 1;
-    filter: brightness(2) drop-shadow(0 0 var(--length-12px) var(--palette-iris));
+    filter: brightness(2) drop-shadow(0 0 var(--length-12px) var(--palette-amber));
   }
   100% {
     opacity: 1;
-    filter: brightness(1) drop-shadow(0 0 var(--length-6px) color-mix(in srgb,var(--palette-iris) var(--length-70percent),transparent));
+    filter: brightness(1) drop-shadow(0 0 var(--length-6px) color-mix(in srgb,var(--palette-amber) var(--length-70percent),transparent));
     transform: scale(1);
   }
 }
@@ -1892,7 +1892,7 @@ body.caption-editor-page .scene-grid {
 .cap-highlight-impact {
   color:var(--cf-ink) !important;
   font-weight:600 !important;
-  text-shadow: 0 0 var(--length-14px) color-mix(in srgb,var(--palette-iris) var(--length-70percent),transparent) !important;
+  text-shadow: 0 0 var(--length-14px) color-mix(in srgb,var(--palette-amber) var(--length-70percent),transparent) !important;
 }
 
 /* Empty State */
@@ -1951,32 +1951,32 @@ body.caption-editor-page .scene-grid {
   justify-content: center;
   cursor: pointer;
   z-index: 35;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   box-shadow: 0 var(--length-4px) var(--length-20px) color-mix(in srgb,var(--palette-ink) var(--length-50percent),transparent);
   pointer-events: auto;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-video-play-btn:hover {
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) scale(1.1);
   background: color-mix(in srgb,var(--palette-ink) var(--length-85percent),transparent);
   border-color: var(--palette-cream);
   box-shadow: 0 0 var(--length-25px) color-mix(in srgb,var(--palette-cream) var(--length-40percent),transparent);
-}
+}}
 
 .ce-video-play-btn.is-playing {
   opacity: 0;
   pointer-events: none;
   transform: translate(var(--length-negative-50percent), var(--length-negative-50percent)) scale(0.8);
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .caption-video-wrap:hover .ce-video-play-btn.is-playing {
   opacity: 0.35;
   pointer-events: auto;
-}
+}}@media (hover: hover) and (pointer: fine) {
 
 .caption-video-wrap:hover .ce-video-play-btn.is-playing:hover {
   opacity: 1;
-}
+}}
 
 .ce-video-controls-bar {
   position: absolute;
@@ -2009,12 +2009,12 @@ body.caption-editor-page .scene-grid {
   padding: var(--length-2px);
   border-radius: var(--length-4px);
   transition: transform 0.15s ease, color 0.15s ease;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-video-bar-play-btn:hover {
   transform: scale(1.18);
   color:var(--cf-ink);
-}
+}}
 
 .ce-video-scrubber-track {
   flex: 1;
@@ -2032,7 +2032,7 @@ body.caption-editor-page .scene-grid {
   left: 0;
   bottom: 0;
   width: var(--length-0percent);
-  background: linear-gradient(90deg, var(--palette-iris), var(--palette-iris));
+  background: linear-gradient(90deg, var(--palette-amber), var(--palette-amber));
   border-radius: var(--length-3px);
   pointer-events: none;
   transition: width 0.05s linear;
@@ -2183,11 +2183,11 @@ body.caption-editor-page.theme-light .ce-back-btn {
   background: var(--palette-cream) !important;
   color:var(--cf-ink) !important;
   border: var(--length-1px) solid var(--palette-cream) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 body.caption-editor-page.theme-light .ce-back-btn:hover {
   background: var(--palette-cream) !important;
-}
+}}
 
 body.caption-editor-page.theme-light .ce-status-chip {
   background: var(--palette-cream) !important;
@@ -2202,11 +2202,11 @@ body.caption-editor-page.theme-light .ce-sync-btn {
   background: var(--palette-cream) !important;
   color:var(--cf-ink) !important;
   border: var(--length-1px) solid var(--palette-cream) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 body.caption-editor-page.theme-light .ce-sync-btn:hover {
   background: var(--palette-cream) !important;
-}
+}}
 
 body.caption-editor-page.theme-light .ce-card {
   background: var(--palette-cream) !important;
@@ -2268,25 +2268,25 @@ body.caption-editor-page.theme-light .ce-hint {
 body.caption-editor-page.theme-light .ce-btn--primary {
   background: var(--palette-ink) !important;
   color:var(--cf-ink) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 body.caption-editor-page.theme-light .ce-btn--primary:hover {
   background: var(--palette-ink) !important;
-}
+}}
 
 body.caption-editor-page.theme-light .preset-card {
   background: var(--palette-cream) !important;
   box-shadow: 0 var(--length-2px) var(--length-8px) color-mix(in srgb,var(--palette-ink) var(--length-8percent),transparent) !important;
   border: var(--length-1px) solid var(--palette-cream) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 body.caption-editor-page.theme-light .preset-card:hover {
   background: var(--palette-cream) !important;
-}
+}}
 
 body.caption-editor-page.theme-light .preset-card--active {
   background: var(--palette-cream) !important;
-  box-shadow: 0 0 0 var(--length-2px) var(--palette-iris), 0 var(--length-4px) var(--length-12px) color-mix(in srgb,var(--palette-iris) var(--length-25percent),transparent) !important;
+  box-shadow: 0 0 0 var(--length-2px) var(--palette-amber), 0 var(--length-4px) var(--length-12px) color-mix(in srgb,var(--palette-amber) var(--length-25percent),transparent) !important;
 }
 
 body.caption-editor-page.theme-light .preset-name {
@@ -2297,11 +2297,11 @@ body.caption-editor-page.theme-light .ce-btn--export-hero {
   background: var(--palette-ink) !important;
   color:var(--cf-ink) !important;
   box-shadow: 0 var(--length-4px) var(--length-16px) color-mix(in srgb,var(--palette-ink) var(--length-20percent),transparent) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 body.caption-editor-page.theme-light .ce-btn--export-hero:hover {
   background: var(--palette-ink) !important;
-}
+}}
 
 /* ═══════════════════════════════════════════════════════════
    PRESETS GALLERY DRAWER & 24 PRESET CARDS STYLES
@@ -2325,7 +2325,7 @@ body.caption-editor-page.theme-light .ce-btn--export-hero:hover {
   font-weight:600;
   font-size: var(--length-12point-5px);
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   box-shadow: 0 var(--length-4px) var(--length-14px) color-mix(in srgb,var(--palette-ink) var(--length-25percent),transparent);
   position: relative;
   overflow: hidden;
@@ -2341,18 +2341,18 @@ body.caption-editor-page.theme-light .ce-btn--export-hero:hover {
   background: linear-gradient(90deg, transparent, color-mix(in srgb,var(--palette-cream) var(--length-15percent),transparent), transparent);
   transform: skewX(-25deg);
   transition: left 0.75s ease;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-btn--browse-presets:hover {
   background: linear-gradient(135deg, color-mix(in srgb,var(--palette-cream) var(--length-15percent),transparent) var(--length-0percent), color-mix(in srgb,var(--palette-cream) var(--length-5percent),transparent) var(--length-100percent));
   border-color: color-mix(in srgb,var(--palette-cream) var(--length-35percent),transparent);
   transform: translateY(var(--length-negative-1px));
   box-shadow: 0 var(--length-6px) var(--length-20px) color-mix(in srgb,var(--palette-ink) var(--length-35percent),transparent), 0 0 var(--length-16px) color-mix(in srgb,var(--palette-cream) var(--length-10percent),transparent);
-}
+}}@media (hover: hover) and (pointer: fine) {
 
 .ce-btn--browse-presets:hover::before {
   left: var(--length-140percent);
-}
+}}
 
 .preset-sparkle {
   color:var(--cf-ink);
@@ -2485,15 +2485,15 @@ body.caption-editor-page.theme-light .ce-btn--export-hero:hover {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.15s ease;
-}
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
+}@media (hover: hover) and (pointer: fine) {
 
 .presets-drawer-close:hover {
   background: color-mix(in srgb,var(--palette-cream) var(--length-12percent),transparent);
   color:var(--cf-ink);
   border-color: color-mix(in srgb,var(--palette-cream) var(--length-25percent),transparent);
   transform: scale(1.05);
-}
+}}
 
 /* Search Bar */
 .presets-drawer-search-bar {
@@ -2545,11 +2545,11 @@ body.caption-editor-page.theme-light .ce-btn--export-hero:hover {
   font-size: var(--length-12px);
   cursor: pointer;
   padding: var(--length-4px);
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .presets-search-clear:hover {
   color:var(--cf-ink);
-}
+}}
 
 /* Category Strip */
 .presets-drawer-categories {
@@ -2584,14 +2584,14 @@ body.caption-editor-page.theme-light .ce-btn--export-hero:hover {
   color:var(--cf-ink);
   white-space: nowrap;
   cursor: pointer;
-  transition: all 0.18s ease;
-}
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
+}@media (hover: hover) and (pointer: fine) {
 
 .preset-category-pill:hover {
   background: var(--palette-ink);
   color:var(--cf-ink);
   border-color: var(--palette-night);
-}
+}}
 
 .preset-category-pill.is-active {
   background: var(--palette-cream);
@@ -2636,18 +2636,18 @@ body.caption-editor-page.theme-light .ce-btn--export-hero:hover {
   border-radius: var(--length-14px);
   overflow: hidden;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   display: flex;
   flex-direction: column;
   user-select: none;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .preset-gallery-card:hover {
   background: var(--palette-ink);
-  border-color: var(--palette-iris);
+  border-color: var(--palette-amber);
   transform: translateY(var(--length-negative-2px));
-  box-shadow: 0 var(--length-10px) var(--length-24px) var(--length-negative-6px) color-mix(in srgb,var(--palette-ink) var(--length-60percent),transparent), 0 0 var(--length-14px) color-mix(in srgb,var(--palette-iris) var(--length-20percent),transparent);
-}
+  box-shadow: 0 var(--length-10px) var(--length-24px) var(--length-negative-6px) color-mix(in srgb,var(--palette-ink) var(--length-60percent),transparent), 0 0 var(--length-14px) color-mix(in srgb,var(--palette-amber) var(--length-20percent),transparent);
+}}
 
 .preset-gallery-card.is-active {
   border-color: var(--palette-cream);
@@ -2676,9 +2676,9 @@ body.caption-editor-page.theme-light .ce-btn--export-hero:hover {
 }
 
 .preset-card-badge--new {
-  background: linear-gradient(135deg, var(--palette-iris), var(--palette-iris));
+  background: linear-gradient(135deg, var(--palette-amber), var(--palette-amber));
   color:var(--cf-ink);
-  box-shadow: 0 var(--length-2px) var(--length-6px) color-mix(in srgb,var(--palette-iris) var(--length-40percent),transparent);
+  box-shadow: 0 var(--length-2px) var(--length-6px) color-mix(in srgb,var(--palette-amber) var(--length-40percent),transparent);
 }
 
 /* Card Selection Checkmark */
@@ -2726,16 +2726,16 @@ body.caption-editor-page.theme-light .ce-btn--export-hero:hover {
   line-height: 1.25;
   transition: transform 0.2s ease;
   word-break: break-word;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .preset-gallery-card:hover .preset-card-rendered-text {
   transform: scale(1.04);
-}
+}}
 
 /* Highlight word in card preview */
 .preset-hl-word {
   display: inline-block;
-  transition: all 0.2s ease;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
 }
 
 /* Card Details Footer */

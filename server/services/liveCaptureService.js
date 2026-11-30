@@ -84,6 +84,7 @@ async function findChannelLive(channelId) {
         const live = candidates.find(video => video.snippet.liveBroadcastContent === 'live' && !video.liveStreamingDetails?.actualEndTime)
           || candidates.find(video => video.snippet.liveBroadcastContent === 'upcoming');
         if (live) return { id: live.id, channel_id: channelId, title: live.snippet.title, is_live: live.snippet.liveBroadcastContent === 'live', live_status: live.snippet.liveBroadcastContent === 'live' ? 'is_live' : 'is_upcoming' };
+        console.info('[CreatorMonitor] Not live API response', JSON.stringify({channelId, response:response.data}));
         if (candidates.length) return null;
       }
     } catch { /* Keep the bounded extractor fallback when the public page or API is unavailable. */ }

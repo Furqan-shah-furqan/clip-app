@@ -31,7 +31,7 @@
     width: calc(var(--length-100percent) - var(--length-10px));
     padding: var(--length-2px);
     border-radius: var(--length-20px);
-    background: linear-gradient(90deg, var(--palette-amber), var(--palette-iris));
+    background: linear-gradient(90deg, var(--palette-amber), var(--palette-amber));
   }
 
   .clip-card-field-inner {
@@ -66,7 +66,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(90deg, var(--palette-amber), var(--palette-iris));
+    background: linear-gradient(90deg, var(--palette-amber), var(--palette-amber));
     color:var(--cf-ink);
   }
 
@@ -110,8 +110,8 @@
     --gap: 6px;
     --first-color: var(--palette-amber);
     --second-color: var(--palette-orchid);
-    --third-color: var(--palette-iris);
-    --fourth-color: var(--palette-iris);
+    --third-color: var(--palette-amber);
+    --fourth-color: var(--palette-amber);
     --fifth-color: var(--palette-amber);
     display: flex;
     justify-content: center;
@@ -125,7 +125,7 @@
     width: var(--length-4px);
     height: var(--length-40px);
     background: var(--first-color);
-    animation: clip-card-scale var(--speed-of-animation) ease-in-out infinite;
+    animation: clip-card-scale var(--speed-of-animation) cubic-bezier(0.23,1,0.32,1) infinite;
   }
 
   .clip-card-loading span:nth-child(2) { background: var(--second-color); animation-delay: -0.8s; }
@@ -142,7 +142,7 @@
     text-align: center;
     font-size: var(--length-14px);
     font-weight:600;
-    background: linear-gradient(90deg, var(--palette-amber), var(--palette-iris), var(--palette-amber));
+    background: linear-gradient(90deg, var(--palette-amber), var(--palette-amber), var(--palette-amber));
     background-size: var(--length-200percent) var(--length-100percent);
     -webkit-background-clip: text;
     background-clip: text;
@@ -172,11 +172,11 @@
     color:var(--cf-ink);
     font-size: var(--length-16px);
     font-weight:600;
-    background: linear-gradient(90deg, var(--palette-amber), var(--palette-iris));
+    background: linear-gradient(90deg, var(--palette-amber), var(--palette-amber));
     transition: transform 0.15s ease, filter 0.15s ease;
-  }
+  }@media (hover: hover) and (pointer: fine) {
 
-  .clip-card-generate-btn:hover { filter: brightness(1.08); }
+  .clip-card-generate-btn:hover { filter: brightness(1.08); }}
   .clip-card-generate-btn:active { transform: scale(0.98); }
 
 .hero-reference #heroInputCard { grid-template-columns:var(--length-300px) minmax(0,1fr); }
@@ -203,14 +203,14 @@
 .hero-reference .clip-card-pct { font-size:var(--length-18px); }
 .hero-reference .clip-card-loading { flex:1; width:auto; min-width:0; gap:var(--length-5px); height:var(--length-78point-4px); }
 .hero-reference .clip-card-loading span { flex:0 0 var(--length-6px); width:var(--length-6px); border-radius:var(--length-3px); }
-.hero-reference .clip-card-loading span:nth-child(3n) { background:var(--palette-iris); }
+.hero-reference .clip-card-loading span:nth-child(3n) { background:var(--palette-amber); }
 .hero-reference .clip-card-loading span:nth-child(3n + 1) { background:var(--palette-amber); }
 .hero-reference .clip-card-stage { min-height:var(--length-38px); margin:0 var(--length-5px); width:calc(var(--length-100percent) - var(--length-10px)); font-size:var(--length-12px); line-height:1.5; color:var(--cf-ink); text-align:left; overflow-wrap:anywhere; }
 .hero-reference .clip-card-generate-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:calc(var(--length-100percent) - var(--length-10px)); margin: auto var(--length-5px) var(--length-5px); gap:var(--length-10px); position:relative; }
 .hero-reference .clip-card-wrap :is(#heroLoadingStatus,#smartClipBtn) { box-sizing:border-box; display:flex; justify-content:center; align-items:center; width:var(--length-100percent); height:var(--length-36px); min-height:var(--length-36px); padding:0 var(--length-6px); border-radius:var(--length-12px) !important; font-size:var(--length-12px); font-weight:600; line-height:1; letter-spacing:0; cursor:pointer; }
-.hero-reference .clip-card-wrap #heroLoadingStatus { background:var(--palette-cream); color:var(--cf-ink); box-shadow:var(--length-negative-3px) var(--length-3px) var(--length-12px) color-mix(in srgb,var(--palette-amber) var(--length-16point-86percent),transparent),var(--length-3px) var(--length-3px) var(--length-12px) color-mix(in srgb,var(--palette-iris) var(--length-16point-86percent),transparent); }
+.hero-reference .clip-card-wrap #heroLoadingStatus { background:var(--palette-cream); color:var(--cf-ink); box-shadow:var(--length-negative-3px) var(--length-3px) var(--length-12px) color-mix(in srgb,var(--palette-amber) var(--length-16point-86percent),transparent),var(--length-3px) var(--length-3px) var(--length-12px) color-mix(in srgb,var(--palette-amber) var(--length-16point-86percent),transparent); }
 .hero-reference .clip-card-wrap #heroLoadingStatus:disabled { opacity:.55; cursor:default; }
-.hero-reference .clip-card-wrap #smartClipBtn { background:linear-gradient(90deg,var(--palette-amber),var(--palette-iris)) !important; color:var(--cf-ink); box-shadow:none !important; }
+.hero-reference .clip-card-wrap #smartClipBtn { background:linear-gradient(90deg,var(--palette-amber),var(--palette-amber)) !important; color:var(--cf-ink); box-shadow:none !important; }
 .hero-reference .clip-card-wrap #cancelGenerationBtn { position:absolute; bottom:var(--length-46px); right:0; width:auto; min-height:var(--length-28px); padding:var(--length-5px) var(--length-10px); font-size:var(--length-11px); }
 /* Both previews use one measured height, preserving 9:16 and 16:9 surfaces. */
 #clipEditorDialog .clip-editor-layout { --editor-preview-height: min(55dvh,420px); display:grid; grid-template-columns:calc(var(--editor-preview-height) * 9 / 16) calc(var(--editor-preview-height) * 16 / 9) !important; justify-content:center; align-items:end !important; gap:var(--length-16px); }
@@ -236,7 +236,7 @@
 #clipEditorDialog .clip-editor-option-row { display:flex; align-items:center; gap:var(--length-8px); padding:var(--length-8px); margin:0; flex-wrap:wrap; background:var(--palette-cream); border-radius:var(--length-16px); color:var(--cf-ink); }
 #clipEditorDialog .clip-editor-option-row button { white-space:nowrap; line-height:1.1; min-height:var(--length-34px); padding:var(--length-8px) var(--length-12px); border-radius:var(--length-12px); background:var(--palette-cream); color:var(--cf-ink); font-size:var(--length-12px); flex-shrink:0; }
 #clipEditorDialog .clip-editor-source-name { flex:1; min-width:var(--length-80px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#clipEditorDialog .clip-editor-option-row .clip-editor-generate,#clipEditorDialog .clip-editor-option-row .is-active { background:linear-gradient(90deg,var(--palette-amber),var(--palette-iris)); color:var(--cf-ink); }
+#clipEditorDialog .clip-editor-option-row .clip-editor-generate,#clipEditorDialog .clip-editor-option-row .is-active { background:linear-gradient(90deg,var(--palette-amber),var(--palette-amber)); color:var(--cf-ink); }
 #clipEditorDialog .clip-editor-toggle { white-space:nowrap; }
 #clipEditorDialog .clip-editor-actions { display:flex; gap:var(--length-8px); margin-left:auto; }
 #clipEditorDialog .clip-editor-crop-button small { display:none; }
