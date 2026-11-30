@@ -65,7 +65,7 @@ function isStaleProcessingSchedule(schedule) {
 
   if (Number.isNaN(updatedAtTime)) return false;
 
-  return Date.now() - updatedAtTime > PROCESSING_TIMEOUT_MS;
+  return Date.now() - updatedAtTime > (schedule.automationKey ? 45 * 60 * 1000 : PROCESSING_TIMEOUT_MS);
 }
 
 class ScheduledPostExecutionError extends Error {
@@ -168,6 +168,11 @@ async function claimScheduledPostForExecution(
       );
     }
 
+    if (current.automationKey && !current.platformPostId && !current.platformContainerId) {
+      await prisma.scheduledPost.update({ where: { id: current.id }, data: { status: 'FAILED',
+        errorMessage: 'Publishing was interrupted. Check the destination account before retrying to avoid a duplicate post.' } });
+      return { skipped: true, reason: 'interrupted_upload_needs_review', scheduledPost: current };
+    }
     await resetStaleProcessingSchedule(current);
 
     claimResult = await prisma.scheduledPost.updateMany({
@@ -309,6 +314,14 @@ async function runScheduledPostById(
       const owner=await prisma.user.findUnique({where:{id:scheduledPost.userId}});
       if (!owner || owner.deletionRequestedAt) throw new Error("Customer account is being deleted");
     }
+    if (scheduledPost.creatorChannelId) {
+      const channel = await prisma.creatorChannel.findUnique({ where: { id: scheduledPost.creatorChannelId } });
+      if (!channel || channel.userId !== scheduledPost.userId || !channel.active || channel.deletedAt || !channel.autoPostEnabled
+        || !channel.autoPostSettings?.accountIds?.includes(scheduledPost.socialAccountId)) {
+        await prisma.scheduledPost.update({ where: { id: scheduledPostId }, data: { status: 'CANCELLED', errorMessage: 'Automatic posting is disabled for this creator or account.' } });
+        return { skipped: true, reason: 'automation_disabled' };
+      }
+    }
     const result = await publishScheduledPost(scheduledPost);
     const normalizedPublishResult = normalizePublishResult(result);
 
@@ -347,7 +360,6 @@ async function runScheduledPostById(
     console.error("[PublishRunner] Publish failed:", {
       scheduledPostId,
       message: getErrorMessage(error),
-      error,
     });
 
     try {

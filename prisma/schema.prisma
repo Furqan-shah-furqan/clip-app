@@ -110,20 +110,25 @@ model ScheduledPost {
   scheduledFor     DateTime
   status           ScheduleStatus  @default(QUEUED)
   platformPostId   String?
+  platformContainerId String?
   errorMessage     String?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   publishedAt      DateTime?
+  automationKey    String?         @unique
+  creatorChannelId String?
 
   user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   socialAccount    SocialAccount   @relation(fields: [socialAccountId], references: [id], onDelete: Cascade)
   clip             Clip            @relation(fields: [clipId], references: [id], onDelete: Cascade)
   publishAttempts  PublishAttempt[]
+  creatorChannel   CreatorChannel? @relation(fields: [creatorChannelId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
   @@index([scheduledFor])
   @@index([socialAccountId])
   @@index([clipId])
+  @@index([creatorChannelId, status])
 }
 
 model PublishAttempt {
@@ -158,6 +163,7 @@ model GenerationJob {
   attemptCount      Int                 @default(0)
   startedAt         DateTime?
   completedAt       DateTime?
+  autoPostProcessedAt DateTime?
   cancelRequestedAt DateTime?
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
@@ -193,10 +199,14 @@ model CreatorChannel {
   liveTitle                String?
   lastLiveCheckAt          DateTime?
   liveError                String?
+  autoPostEnabled          Boolean @default(false)
+  autoPostSettings         Json?
+  autoPostError            String?
 
   user                     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   videos                   CreatorVideo[]
   liveCaptures             CreatorLiveCapture[]
+  autoPosts                ScheduledPost[]
 
   @@unique([userId, channelId])
   @@index([channelId, active, deletedAt])

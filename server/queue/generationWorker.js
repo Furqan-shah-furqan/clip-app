@@ -18,6 +18,7 @@ const { terminateJobProcess } = require("../services/smartClipService");
 const { reconcileInterruptedJobs } = require("../services/generationRecoveryService");
 const { liveJobAllowed } = require("../services/creatorLiveService");
 const { prepareLiveCapture } = require("../services/liveCaptureService");
+const { queueCreatorAutoPosts } = require("../services/creatorAutoPostService");
 const { getJobWorkspace } = require("../utils/paths");
 const fs = require("node:fs");
 
@@ -262,6 +263,9 @@ const generationWorker = new Worker(
         },
       });
 
+      await queueCreatorAutoPosts(generationJobId).catch(error => {
+        console.warn(`[AutoPost] Queue recovery needed for ${generationJobId}:`, error.code || 'AUTO_POST_FAILED');
+      });
       return result;
     } catch (err) {
       if (err.message === "Job cancelled by user") {

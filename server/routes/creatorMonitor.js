@@ -5,6 +5,7 @@ const prisma = require("../lib/prisma");
 const customerAuth = require("../middleware/customerAuth");
 const { addGenerationJob } = require("../queue/generationQueue");
 const { handleLiveVideo, checkLiveChannel } = require("../services/creatorLiveService");
+const { saveAutoPostSettings, reconcileAutoPosts } = require("../services/creatorAutoPostService");
 
 const HUB_URL = "https://pubsubhubbub.appspot.com/subscribe";
 const HUB_LEASE_SECONDS = 432000;
@@ -292,6 +293,7 @@ async function pollUploads() {
       const channels = await prisma.creatorChannel.findMany({where:{active:true,deletedAt:null},orderBy:{id:"asc"},take:100,...(cursor ? {cursor:{id:cursor},skip:1} : {})});
       if (!channels.length) break;
       for (const channel of channels) {
+        await reconcileAutoPosts(channel);
         await checkLiveChannel(channel).catch(error => console.warn("[CreatorMonitor] Live check failed:", error.code || "LIVE_CHECK_FAILED"));
         const pending = await prisma.creatorVideo.findMany({where:{creatorChannelId:channel.id,status:"QUEUEING"}});
         for (const video of pending) await queueTrackedUpload(channel,video).catch(error=>console.warn("[CreatorMonitor] Queue recovery failed:",error.code || error.message));
@@ -353,6 +355,7 @@ async function listChannels(userId) {
     include: {
       videos: { where: { status: { not: "EXISTING" } }, orderBy: { createdAt: "desc" }, take: 8 },
       liveCaptures: { orderBy: { createdAt: "desc" }, take: 8 },
+      autoPosts: { orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, automationKey: true, platform: true, status: true, scheduledFor: true, platformPostId: true, errorMessage: true } },
     },
   });
   for (const channel of channels) {
@@ -373,6 +376,8 @@ async function listChannels(userId) {
     lastError: channel.lastError, createdAt: channel.createdAt,
     liveClippingEnabled: channel.liveClippingEnabled, liveStatus: channel.liveStatus,
     liveTitle: channel.liveTitle, lastLiveCheckAt: channel.lastLiveCheckAt, liveError: channel.liveError,
+    autoPostEnabled: channel.autoPostEnabled, autoPostSettings: channel.autoPostSettings, autoPostError: channel.autoPostError,
+    autoPosts: channel.autoPosts,
     videos: channel.videos.map(video => {
       const job = jobMap.get(video.generationJobId) || null;
       const clips = Array.isArray(job?.resultJson?.clips) ? job.resultJson.clips.map(clip => ({
@@ -419,6 +424,7 @@ router.post("/", apiHandler(async (req, res) => {
     uploadsPlaylistId: resolved.uploadsPlaylistId,
     active: true,
     liveClippingEnabled: req.body.liveClippingEnabled === true,
+    autoPostEnabled: false, autoPostSettings: null, autoPostError: null,
     subscriptionStatus: "PENDING",
     subscriptionExpiresAt: null,
     lastSubscriptionRequestAt: null,
@@ -474,6 +480,12 @@ router.patch("/:id/live", apiHandler(async (req, res) => {
   await prisma.creatorChannel.update({ where: { id: channel.id }, data: {
     liveClippingEnabled: req.body.enabled, liveStatus: "OFFLINE", liveError: null,
   } });
+  res.json({ success: true });
+}));
+
+router.patch('/:id/auto-post', apiHandler(async (req, res) => {
+  if (!requireOwner(req, res)) return;
+  await saveAutoPostSettings(req.user.id, req.params.id, req.body);
   res.json({ success: true });
 }));
 

@@ -12,6 +12,7 @@ function getPublishJobId(scheduledPostId) {
 }
 
 async function addPublishJob({ scheduledPostId, runAt }) {
+  if (redis.status === 'end') await redis.connect();
   const delay = Math.max(new Date(runAt).getTime() - Date.now(), 0);
 
   return publishQueue.add(
