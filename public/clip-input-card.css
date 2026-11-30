@@ -11,11 +11,11 @@
 
 
   .clip-card-wrap {
-    width: 300px;
-    height: 360px;
-    padding: 7px;
+    width: var(--length-300px);
+    height: var(--length-360px);
+    padding: var(--length-7px);
     background: var(--palette-cream);
-    border-radius: 35px;
+    border-radius: var(--length-35px);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -24,23 +24,23 @@
   }
 
   /* every row gets 5px margin on all sides */
-  .clip-card-row { margin: 5px; }
+  .clip-card-row { margin: var(--length-5px); }
 
   /* ---------- Input with gradient border ---------- */
   .clip-card-field {
-    width: calc(100% - 10px);
-    padding: 2px;
-    border-radius: 20px;
+    width: calc(var(--length-100percent) - var(--length-10px));
+    padding: var(--length-2px);
+    border-radius: var(--length-20px);
     background: linear-gradient(90deg, var(--palette-amber), var(--palette-iris));
   }
 
   .clip-card-field-inner {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px;
-    height: 46px;
-    border-radius: 18px;
+    gap: var(--length-10px);
+    padding: var(--length-10px);
+    height: var(--length-46px);
+    border-radius: var(--length-18px);
     background: var(--palette-ink);
   }
 
@@ -51,17 +51,17 @@
     border: none;
     outline: none;
     color:var(--cf-ink);
-    font-size: 15px;
+    font-size: var(--length-15px);
   }
 
   .clip-card-field input::placeholder { color:var(--cf-ink); }
 
   .clip-card-upload-btn {
-    width: 30px;
-    height: 30px;
+    width: var(--length-30px);
+    height: var(--length-30px);
     flex-shrink: 0;
     border: none;
-    border-radius: 50%;
+    border-radius: var(--length-50percent);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -70,23 +70,23 @@
     color:var(--cf-ink);
   }
 
-  .clip-card-upload-btn svg { width: 16px; height: 16px; }
+  .clip-card-upload-btn svg { width: var(--length-16px); height: var(--length-16px); }
 
   /* ---------- Circular progress ---------- */
   .clip-card-progress {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 16px;
+    gap: var(--length-16px);
   }
 
   .clip-card-ring {
     position: relative;
-    width: 112px;
-    height: 112px;
+    width: var(--length-112px);
+    height: var(--length-112px);
   }
 
-  .clip-card-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .clip-card-ring svg { width: var(--length-100percent); height: var(--length-100percent); transform: rotate(-90deg); }
 
   .clip-card-ring .clip-card-track { stroke: var(--palette-night); }
 
@@ -99,7 +99,7 @@
     align-items: center;
     justify-content: center;
     color:var(--cf-ink);
-    font-size: 22px;
+    font-size: var(--length-22px);
     font-weight:600;
     font-variant-numeric: tabular-nums;
   }
@@ -116,14 +116,14 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    width: 100px;
+    width: var(--length-100px);
     gap: var(--gap);
-    height: 100px;
+    height: var(--length-100px);
   }
 
   .clip-card-loading span {
-    width: 4px;
-    height: 40px;
+    width: var(--length-4px);
+    height: var(--length-40px);
     background: var(--first-color);
     animation: clip-card-scale var(--speed-of-animation) ease-in-out infinite;
   }
@@ -140,10 +140,10 @@
 
   .clip-card-status {
     text-align: center;
-    font-size: 14px;
+    font-size: var(--length-14px);
     font-weight:600;
     background: linear-gradient(90deg, var(--palette-amber), var(--palette-iris), var(--palette-amber));
-    background-size: 200% 100%;
+    background-size: var(--length-200percent) var(--length-100percent);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -151,26 +151,26 @@
   }
 
   @keyframes clip-card-shimmer {
-    0% { background-position: 100% 0; }
-    100% { background-position: -100% 0; }
+    0% { background-position: var(--length-100percent) 0; }
+    100% { background-position: var(--length-negative-100percent) 0; }
   }
 
   .clip-card-generate-row {
-    width: calc(100% - 10px);
+    width: calc(var(--length-100percent) - var(--length-10px));
     display: flex;
     justify-content: center;
   }
 
   /* ---------- Generate button ---------- */
   .clip-card-generate-btn {
-    width: 50%;
-    height: 51px;
-    padding: 10px;
+    width: var(--length-50percent);
+    height: var(--length-51px);
+    padding: var(--length-10px);
     border: none;
-    border-radius: 20px;
+    border-radius: var(--length-20px);
     cursor: pointer;
     color:var(--cf-ink);
-    font-size: 16px;
+    font-size: var(--length-16px);
     font-weight:600;
     background: linear-gradient(90deg, var(--palette-amber), var(--palette-iris));
     transition: transform 0.15s ease, filter 0.15s ease;
@@ -179,65 +179,65 @@
   .clip-card-generate-btn:hover { filter: brightness(1.08); }
   .clip-card-generate-btn:active { transform: scale(0.98); }
 
-.hero-reference #heroInputCard { grid-template-columns:300px minmax(0,1fr); }
-.hero-reference { height:auto; min-height:360px; }
-.hero-reference .hero-showcase { display:block; min-height:360px; }
-.hero-reference .clip-card-wrap { box-sizing:border-box; width:300px; height:360px; gap:0; }
-.hero-reference .clip-card-wrap .clipflow-search { width:calc(100% - 10px); flex-shrink:0; }
-.hero-reference .clip-card-wrap .cf-search-main { height:46px; }
-.hero-reference .clip-card-wrap .cf-search-input { height:46px !important; padding-right:70px !important; }
-.hero-reference .clip-card-wrap #clearUrlBtn { right:38px; }
-.hero-reference .clip-card-upload-btn { position:absolute; right:5px; top:8px; z-index:4; }
-.hero-reference .clip-card-status { border:0; background-color:transparent; max-width:270px; padding:0; min-height:20px; cursor:pointer; }
-.hero-reference .clip-card-wrap #smartClipBtn { width:65%; font-size:16px; min-height:44px; height:44px; padding:8px; }
-.hero-reference .clip-card-generate-row { gap:8px; }
+.hero-reference #heroInputCard { grid-template-columns:var(--length-300px) minmax(0,1fr); }
+.hero-reference { height:auto; min-height:var(--length-360px); }
+.hero-reference .hero-showcase { display:block; min-height:var(--length-360px); }
+.hero-reference .clip-card-wrap { box-sizing:border-box; width:var(--length-300px); height:var(--length-360px); gap:0; }
+.hero-reference .clip-card-wrap .clipflow-search { width:calc(var(--length-100percent) - var(--length-10px)); flex-shrink:0; }
+.hero-reference .clip-card-wrap .cf-search-main { height:var(--length-46px); }
+.hero-reference .clip-card-wrap .cf-search-input { height:var(--length-46px) !important; padding-right:var(--length-70px) !important; }
+.hero-reference .clip-card-wrap #clearUrlBtn { right:var(--length-38px); }
+.hero-reference .clip-card-upload-btn { position:absolute; right:var(--length-5px); top:var(--length-8px); z-index:4; }
+.hero-reference .clip-card-status { border:0; background-color:transparent; max-width:var(--length-270px); padding:0; min-height:var(--length-20px); cursor:pointer; }
+.hero-reference .clip-card-wrap #smartClipBtn { width:var(--length-65percent); font-size:var(--length-16px); min-height:var(--length-44px); height:var(--length-44px); padding:var(--length-8px); }
+.hero-reference .clip-card-generate-row { gap:var(--length-8px); }
 .hero-reference:not([data-loading="true"]) .clip-card-loading span { animation-play-state:paused; transform:scaleY(.15); }
 .hero-reference:not([data-loading="true"]) .clip-card-status { animation:none; }
-@media(max-width:700px) { .hero-reference #heroInputCard { grid-template-columns:1fr; justify-items:center; } .hero-reference .hero-showcase { width:100%; min-height:220px; } }
+@media(max-width:700px) { .hero-reference #heroInputCard { grid-template-columns:1fr; justify-items:center; } .hero-reference .hero-showcase { width:var(--length-100percent); min-height:var(--length-220px); } }
 @media(prefers-reduced-motion:reduce) { .clip-card-wrap * { animation:none !important; transition:none !important; } }
 
 /* Compact progress and matching bottom actions. */
-.hero-reference .clip-card-wrap { justify-content:flex-start; padding:16px 12px; gap:14px; }
-.hero-reference .clip-card-progress { width:calc(100% - 10px); justify-content:flex-start; gap:14px; margin:12px 5px 0; }
-.hero-reference .clip-card-ring { flex:0 0 78.4px; width:78.4px; height:78.4px; }
-.hero-reference .clip-card-pct { font-size:18px; }
-.hero-reference .clip-card-loading { flex:1; width:auto; min-width:0; gap:5px; height:78.4px; }
-.hero-reference .clip-card-loading span { flex:0 0 6px; width:6px; border-radius:3px; }
+.hero-reference .clip-card-wrap { justify-content:flex-start; padding:var(--length-16px) var(--length-12px); gap:var(--length-14px); }
+.hero-reference .clip-card-progress { width:calc(var(--length-100percent) - var(--length-10px)); justify-content:flex-start; gap:var(--length-14px); margin:var(--length-12px) var(--length-5px) 0; }
+.hero-reference .clip-card-ring { flex:0 0 var(--length-78point-4px); width:var(--length-78point-4px); height:var(--length-78point-4px); }
+.hero-reference .clip-card-pct { font-size:var(--length-18px); }
+.hero-reference .clip-card-loading { flex:1; width:auto; min-width:0; gap:var(--length-5px); height:var(--length-78point-4px); }
+.hero-reference .clip-card-loading span { flex:0 0 var(--length-6px); width:var(--length-6px); border-radius:var(--length-3px); }
 .hero-reference .clip-card-loading span:nth-child(3n) { background:var(--palette-iris); }
 .hero-reference .clip-card-loading span:nth-child(3n + 1) { background:var(--palette-amber); }
-.hero-reference .clip-card-stage { min-height:38px; margin:0 5px; width:calc(100% - 10px); font-size:12px; line-height:1.5; color:var(--cf-ink); text-align:left; overflow-wrap:anywhere; }
-.hero-reference .clip-card-generate-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:calc(100% - 10px); margin: auto 5px 5px; gap:10px; position:relative; }
-.hero-reference .clip-card-wrap :is(#heroLoadingStatus,#smartClipBtn) { box-sizing:border-box; display:flex; justify-content:center; align-items:center; width:100%; height:36px; min-height:36px; padding:0 6px; border-radius:12px !important; font-size:12px; font-weight:600; line-height:1; letter-spacing:0; cursor:pointer; }
-.hero-reference .clip-card-wrap #heroLoadingStatus { background:var(--palette-cream); color:var(--cf-ink); box-shadow:-3px 3px 12px color-mix(in srgb,var(--palette-amber) 16.86%,transparent),3px 3px 12px color-mix(in srgb,var(--palette-iris) 16.86%,transparent); }
+.hero-reference .clip-card-stage { min-height:var(--length-38px); margin:0 var(--length-5px); width:calc(var(--length-100percent) - var(--length-10px)); font-size:var(--length-12px); line-height:1.5; color:var(--cf-ink); text-align:left; overflow-wrap:anywhere; }
+.hero-reference .clip-card-generate-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); width:calc(var(--length-100percent) - var(--length-10px)); margin: auto var(--length-5px) var(--length-5px); gap:var(--length-10px); position:relative; }
+.hero-reference .clip-card-wrap :is(#heroLoadingStatus,#smartClipBtn) { box-sizing:border-box; display:flex; justify-content:center; align-items:center; width:var(--length-100percent); height:var(--length-36px); min-height:var(--length-36px); padding:0 var(--length-6px); border-radius:var(--length-12px) !important; font-size:var(--length-12px); font-weight:600; line-height:1; letter-spacing:0; cursor:pointer; }
+.hero-reference .clip-card-wrap #heroLoadingStatus { background:var(--palette-cream); color:var(--cf-ink); box-shadow:var(--length-negative-3px) var(--length-3px) var(--length-12px) color-mix(in srgb,var(--palette-amber) var(--length-16point-86percent),transparent),var(--length-3px) var(--length-3px) var(--length-12px) color-mix(in srgb,var(--palette-iris) var(--length-16point-86percent),transparent); }
 .hero-reference .clip-card-wrap #heroLoadingStatus:disabled { opacity:.55; cursor:default; }
 .hero-reference .clip-card-wrap #smartClipBtn { background:linear-gradient(90deg,var(--palette-amber),var(--palette-iris)) !important; color:var(--cf-ink); box-shadow:none !important; }
-.hero-reference .clip-card-wrap #cancelGenerationBtn { position:absolute; bottom:46px; right:0; width:auto; min-height:28px; padding:5px 10px; font-size:11px; }
+.hero-reference .clip-card-wrap #cancelGenerationBtn { position:absolute; bottom:var(--length-46px); right:0; width:auto; min-height:var(--length-28px); padding:var(--length-5px) var(--length-10px); font-size:var(--length-11px); }
 /* Both previews use one measured height, preserving 9:16 and 16:9 surfaces. */
-#clipEditorDialog .clip-editor-layout { --editor-preview-height: min(55dvh,420px); display:grid; grid-template-columns:calc(var(--editor-preview-height) * 9 / 16) calc(var(--editor-preview-height) * 16 / 9) !important; justify-content:center; align-items:end !important; gap:16px; }
+#clipEditorDialog .clip-editor-layout { --editor-preview-height: min(55dvh,420px); display:grid; grid-template-columns:calc(var(--editor-preview-height) * 9 / 16) calc(var(--editor-preview-height) * 16 / 9) !important; justify-content:center; align-items:end !important; gap:var(--length-16px); }
 #clipEditorDialog :is(.clip-editor-left-rail,.clip-editor-preview-column,.clip-editor-source-column) { min-width:0; min-height:0; height:var(--editor-preview-height); padding:0; margin:0; display:flex; align-items:flex-end; justify-content:center; }
 #clipEditorDialog .clip-editor-left-rail { flex-direction:column; gap:0; }
 #clipEditorDialog .clip-editor-frames { display:none; }
 #clipEditorDialog .phone-preview-frame { box-sizing:border-box; flex:none; width:calc(var(--editor-preview-height) * 9 / 16) !important; height:var(--editor-preview-height) !important; max-height:none !important; max-width:none !important; margin:0 !important; padding:0 !important; }
 #clipEditorDialog #editorSourceSlot { flex:none; box-sizing:border-box; width:calc(var(--editor-preview-height) * 16 / 9) !important; height:var(--editor-preview-height) !important; max-height:none !important; max-width:none !important; margin:0 !important; padding:0 !important; }
 #clipEditorDialog .clip-editor-section-head { display:none; }
-#clipEditorDialog :is(.phone-preview-frame canvas,.editor-youtube-composition) { inset:0 !important; width:100% !important; height:100% !important; }
+#clipEditorDialog :is(.phone-preview-frame canvas,.editor-youtube-composition) { inset:0 !important; width:var(--length-100percent) !important; height:var(--length-100percent) !important; }
 /* Match the results width and shorten both source cards by 100px. */
-.hero-reference { width:100%; max-width:none; margin:0; padding:12px 0; min-height:260px; height:auto; }
-.hero-reference #heroInputCard { grid-template-columns:minmax(350px,.85fr) minmax(0,1.15fr); gap:24px; height:260px; }
-.hero-reference .clip-card-wrap { width:100%; height:260px; gap:7px; padding:12px; }
-.hero-reference .hero-showcase { min-height:260px; height:260px; }
-.hero-reference .clip-card-progress { margin:0 5px; }
-.hero-reference .clip-card-ring { flex-basis:98.4px; width:98.4px; height:98.4px; }
-.hero-reference .clip-card-ring .clip-card-pct { font-size:18px; }
-.hero-reference .clip-card-stage { min-height:18px; line-height:1.3; }
+.hero-reference { width:var(--length-100percent); max-width:none; margin:0; padding:var(--length-12px) 0; min-height:var(--length-260px); height:auto; }
+.hero-reference #heroInputCard { grid-template-columns:minmax(var(--length-350px),.85fr) minmax(0,1.15fr); gap:var(--length-24px); height:var(--length-260px); }
+.hero-reference .clip-card-wrap { width:var(--length-100percent); height:var(--length-260px); gap:var(--length-7px); padding:var(--length-12px); }
+.hero-reference .hero-showcase { min-height:var(--length-260px); height:var(--length-260px); }
+.hero-reference .clip-card-progress { margin:0 var(--length-5px); }
+.hero-reference .clip-card-ring { flex-basis:var(--length-98point-4px); width:var(--length-98point-4px); height:var(--length-98point-4px); }
+.hero-reference .clip-card-ring .clip-card-pct { font-size:var(--length-18px); }
+.hero-reference .clip-card-stage { min-height:var(--length-18px); line-height:1.3; }
 .hero-reference .clip-card-wrap .cf-search-main { position:relative; }
-.hero-reference .clip-card-wrap .cf-search-icon { left:12px; top:50%; transform:translateY(-50%); display:grid; place-items:center; height:24px; width:24px; }
-.hero-reference .clip-card-wrap .cf-search-input { padding-left:44px !important; }
-#clipEditorDialog .clip-editor-option-row { display:flex; align-items:center; gap:8px; padding:8px; margin:0; flex-wrap:wrap; background:var(--palette-cream); border-radius:16px; color:var(--cf-ink); }
-#clipEditorDialog .clip-editor-option-row button { white-space:nowrap; line-height:1.1; min-height:34px; padding:8px 12px; border-radius:12px; background:var(--palette-cream); color:var(--cf-ink); font-size:12px; flex-shrink:0; }
-#clipEditorDialog .clip-editor-source-name { flex:1; min-width:80px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hero-reference .clip-card-wrap .cf-search-icon { left:var(--length-12px); top:var(--length-50percent); transform:translateY(var(--length-negative-50percent)); display:grid; place-items:center; height:var(--length-24px); width:var(--length-24px); }
+.hero-reference .clip-card-wrap .cf-search-input { padding-left:var(--length-44px) !important; }
+#clipEditorDialog .clip-editor-option-row { display:flex; align-items:center; gap:var(--length-8px); padding:var(--length-8px); margin:0; flex-wrap:wrap; background:var(--palette-cream); border-radius:var(--length-16px); color:var(--cf-ink); }
+#clipEditorDialog .clip-editor-option-row button { white-space:nowrap; line-height:1.1; min-height:var(--length-34px); padding:var(--length-8px) var(--length-12px); border-radius:var(--length-12px); background:var(--palette-cream); color:var(--cf-ink); font-size:var(--length-12px); flex-shrink:0; }
+#clipEditorDialog .clip-editor-source-name { flex:1; min-width:var(--length-80px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #clipEditorDialog .clip-editor-option-row .clip-editor-generate,#clipEditorDialog .clip-editor-option-row .is-active { background:linear-gradient(90deg,var(--palette-amber),var(--palette-iris)); color:var(--cf-ink); }
 #clipEditorDialog .clip-editor-toggle { white-space:nowrap; }
-#clipEditorDialog .clip-editor-actions { display:flex; gap:8px; margin-left:auto; }
+#clipEditorDialog .clip-editor-actions { display:flex; gap:var(--length-8px); margin-left:auto; }
 #clipEditorDialog .clip-editor-crop-button small { display:none; }
-@media(max-width:700px) { .hero-reference #heroInputCard { grid-template-columns:1fr; height:auto; } .hero-reference .clip-card-wrap { max-width:100%; } .hero-reference .hero-showcase { height:260px; width:100%; } }
+@media(max-width:700px) { .hero-reference #heroInputCard { grid-template-columns:1fr; height:auto; } .hero-reference .clip-card-wrap { max-width:var(--length-100percent); } .hero-reference .hero-showcase { height:var(--length-260px); width:var(--length-100percent); } }
