@@ -256,7 +256,7 @@ function buildYtDlpBaseArgs(options = {}) {
   ];
 
   // JavaScript runtimes for YouTube challenge solving (Deno in Docker, Node fallback)
-  args.push("--js-runtimes", "deno,node");
+  args.push("--js-runtimes", "deno", "--js-runtimes", "node");
 
   // YouTube Extractor player client
   if (playerClient) {

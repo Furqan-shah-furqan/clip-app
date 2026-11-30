@@ -184,6 +184,7 @@ test('metadata-only responses retry public formats and accept a source above 720
   const h = load('liveCaptureService', { './youtubeDownloader': {
     getYtDlpPath: () => 'yt-dlp', resolveYouTubeCookieFile: () => ({ valid: false }), buildYtDlpBaseArgs: options => options,
     runCommand: async (command, options) => {
+      if (command === 'deno') return { stdout: 'deno 2.3.0' };
       requests.push(options); calls++;
       return { stdout: JSON.stringify({ id: 'liveVideo01', channel_id: 'creator', is_live: true,
         requested_formats: calls === 1 ? [] : [{ url: 'https://manifest.googlevideo.com/source', height: 1080, vcodec: 'avc1', acodec: 'aac' }] }) };
@@ -196,4 +197,28 @@ test('metadata-only responses retry public formats and accept a source above 720
   assert.equal(h.recording.inputUrl, 'https://manifest.googlevideo.com/source');
   assert.ok(!requests[0].extraArgs.includes('--ignore-no-formats-error'));
   assert.equal(requests[1].cookiePath, null);
+});
+
+test('recording logs redacted errors for both source attempts', async () => {
+  const logs = [];
+  const h = load('liveCaptureService', { './youtubeDownloader': {
+    getYtDlpPath: () => 'yt-dlp', resolveYouTubeCookieFile: () => ({ valid: true }), buildYtDlpBaseArgs: options => options,
+    runCommand: async command => {
+      if (command === 'deno') return { stdout: 'deno 2.3.0' };
+      throw Error('ERROR: Sign in to confirm you are not a bot https://private.example/secret token=private-value');
+    },
+  } }, { console: { warn: line => logs.push(line) } });
+  await assert.rejects(h.module.exports.prepareLiveCapture({ payload: { metadata: { liveVideoId: 'liveVideo01' } },
+    isCancelled: async () => false, onProgress: async () => {} }), /LIVE_AUTH_REQUIRED/);
+  assert.equal(logs.length, 3);
+  assert.ok(logs[1].includes('default: LIVE_AUTH_REQUIRED'));
+  assert.ok(logs[2].includes('public clients: LIVE_AUTH_REQUIRED'));
+  assert.ok(!logs.join('\n').includes('private.example'));
+  assert.ok(!logs.join('\n').includes('private-value'));
+});
+
+test('YouTube arguments enable each JavaScript runtime separately', () => {
+  const { buildYtDlpBaseArgs } = require('../server/services/youtubeDownloader');
+  const args = buildYtDlpBaseArgs({ targetUrl: 'https://www.youtube.com/watch?v=liveVideo01', simulate: true });
+  assert.deepEqual(args.flatMap((arg, i) => arg === '--js-runtimes' ? [args[i + 1]] : []), ['deno', 'node']);
 });
