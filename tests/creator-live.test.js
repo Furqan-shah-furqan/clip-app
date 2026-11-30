@@ -82,8 +82,21 @@ test('queue delivery recovers the same live job and discovery errors remain safe
   const m = monitor(); m.setFail(true); await m.api.queueLiveCapture(m.channel, { id: 'liveVideo01' });
   assert.equal(m.captures[0].status, 'QUEUEING'); m.setFail(false); await m.api.checkLiveChannel(m.channel);
   assert.equal(m.jobs.length, 1); assert.equal(m.captures[0].status, 'QUEUED');
+  m.jobs[0].status = 'FAILED';
   m.setError(true); await m.api.checkLiveChannel(m.channel); assert.equal(m.channel.liveStatus, 'ERROR');
   assert.ok(!m.channel.liveError.includes('provider secret'));
+});
+
+test('live polling does not run a second extractor while a capture is queued or processing', async () => {
+  const m = monitor();
+  await m.api.queueLiveCapture(m.channel, { id: 'liveVideo01' });
+  m.setError(true);
+  for (const status of ['QUEUED', 'TRANSCRIBING', 'GENERATING']) {
+    m.jobs[0].status = status;
+    await m.api.checkLiveChannel(m.channel);
+    assert.notEqual(m.channel.liveStatus, 'ERROR');
+    assert.equal(m.jobs.length, 1);
+  }
 });
 
 test('bounded recorder produces playable video of the requested duration', async () => {
