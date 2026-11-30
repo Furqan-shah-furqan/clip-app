@@ -2,6 +2,7 @@ const prisma = require("../lib/prisma");
 const customerAuth = require("../middleware/customerAuth");
 const { addGenerationJob } = require("../queue/generationQueue");
 const { findChannelLive } = require("./liveCaptureService");
+const { recordActivity } = require('./creatorActivityService');
 
 const INTERVAL_MS = 5 * 60 * 1000;
 const TERMINAL = ["COMPLETED", "FAILED", "CANCELLED", "AWAITING_UPLOAD"];
@@ -47,9 +48,11 @@ async function queueLiveCapture(channel, video, now = new Date()) {
     } });
     return tx.creatorLiveCapture.update({ where: { id: created.id }, data: { generationJobId: job.id } });
   }, { maxWait: 10000, timeout: 20000 });
+  if (capture) await recordActivity(channel.id, `${capture.id}:live`, 'Live detected', `Live detected: ${String(video.title || 'Creator live stream').slice(0, 240)}`).catch(() => {});
   if (capture) await deliverCapture(capture);
   return capture;
 }
+
 
 async function handleLiveVideo(channel, video) {
   if (!channel.liveClippingEnabled || !channel.active || channel.deletedAt) return false;
@@ -86,9 +89,11 @@ async function checkLiveChannel(channel) {
     await handleLiveVideo(channel, { id: info.id, snippet: { title: info.title, liveBroadcastContent: info.is_live ? "live" : "upcoming" } });
   } catch (error) {
     console.warn(`[CreatorMonitor] Live check failed for ${channel.id}:`, error.code || "LIVE_CHECK_FAILED", error.liveLookupError ? error.diagnostic : "");
+    const message = error.liveLookupError ? `${error.message} ${error.diagnostic}` : "Live monitoring could not check or queue this stream. ClipFlow will retry automatically.";
     await prisma.creatorChannel.update({ where: { id: channel.id }, data: {
-      liveStatus: "ERROR", lastLiveCheckAt: new Date(), liveError: error.liveLookupError ? `${error.message} ${error.diagnostic}` : "Live monitoring could not check or queue this stream. ClipFlow will retry automatically.",
+      liveStatus: "ERROR", lastLiveCheckAt: new Date(), liveError: message,
     } });
+    await recordActivity(channel.id, `${channel.id}:live-check-failed`, 'Failed', `${message} Check source access, then choose Check live now.`).catch(() => {});
   }
 }
 

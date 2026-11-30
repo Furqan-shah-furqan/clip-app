@@ -19,6 +19,7 @@ const { reconcileInterruptedJobs } = require("../services/generationRecoveryServ
 const { liveJobAllowed } = require("../services/creatorLiveService");
 const { prepareLiveCapture } = require("../services/liveCaptureService");
 const { queueCreatorAutoPosts } = require("../services/creatorAutoPostService");
+const { recordActivity } = require('../services/creatorActivityService');
 const { getJobWorkspace } = require("../utils/paths");
 const fs = require("node:fs");
 
@@ -182,6 +183,7 @@ const generationWorker = new Worker(
           },
         });
         await job.updateProgress(progressPercent);
+        if (stageMessage.startsWith('Recording a ')) await recordActivity(dbJob.requestJson?.metadata?.creatorChannelId, `${generationJobId}:capture`, 'Capture started', stageMessage);
       } catch (err) {
         console.warn(
           `[GenerationWorker][${generationJobId}] Progress update failed:`,
@@ -195,6 +197,7 @@ const generationWorker = new Worker(
       // 3. Execute smart generation pipeline in isolated workspace
       const onClipGenerated = async (clip, allClips) => {
         try {
+          await recordActivity(dbJob.requestJson?.metadata?.creatorChannelId, `${generationJobId}:clip:${allClips.length}`, 'Clip created', clip.title || `Clip ${allClips.length} created`);
           await prisma.generationJob.update({
             where: { id: generationJobId },
             data: {
@@ -207,8 +210,8 @@ const generationWorker = new Worker(
       };
 
       let payload = dbJob.requestJson;
-      if (payload?.metadata?.creatorLiveCaptureId) {
-        payload = await prepareLiveCapture({ payload, sourceDir: getJobWorkspace(generationJobId).sourceDir, isCancelled, onProgress });
+      if (payload?.metadata?.creatorLiveCaptureId || payload?.metadata?.creatorTestMode) {
+        payload = await prepareLiveCapture({ payload, sourceDir: getJobWorkspace(generationJobId).sourceDir, isCancelled, onProgress, testMode: payload.metadata.creatorTestMode === true });
         capturedSource = payload.inputPath;
         const duration = await probeVideoDuration(capturedSource);
         if (!(duration > 0)) throw new Error("The live section did not contain playable video.");
@@ -282,7 +285,7 @@ const generationWorker = new Worker(
         return { cancelled: true };
       }
 
-      const cleanMsg = dbJob.requestJson?.metadata?.creatorLiveCaptureId && err.code === "LIVE_CAPTURE_FAILED"
+      const cleanMsg = (dbJob.requestJson?.metadata?.creatorLiveCaptureId || dbJob.requestJson?.metadata?.creatorTestMode) && err.code === "LIVE_CAPTURE_FAILED"
         ? err.message : dbJob.requestJson?.metadata?.creatorLiveCaptureId && /^P[12]\d{3}$/.test(err.code || "")
           ? "The database is temporarily unavailable. The live section will retry."
           : cleanSmartClipError(err);
@@ -291,6 +294,7 @@ const generationWorker = new Worker(
       const isFinalAttempt = currentAttempt >= maxAttempts;
 
       if (isFinalAttempt) {
+        await recordActivity(dbJob.requestJson?.metadata?.creatorChannelId, `${generationJobId}:failed`, 'Failed', `${cleanMsg} Check the source access and retry this creator.`).catch(() => {});
         console.error(
           `[GenerationWorker][${generationJobId}] Final attempt ${currentAttempt}/${maxAttempts} failed: ${cleanMsg}`
         );

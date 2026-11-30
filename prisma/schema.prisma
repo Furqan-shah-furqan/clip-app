@@ -110,6 +110,7 @@ model ScheduledPost {
   scheduledFor     DateTime
   status           ScheduleStatus  @default(QUEUED)
   platformPostId   String?
+  platformPostUrl  String?
   platformContainerId String?
   errorMessage     String?
   createdAt        DateTime        @default(now())
@@ -207,10 +208,22 @@ model CreatorChannel {
   videos                   CreatorVideo[]
   liveCaptures             CreatorLiveCapture[]
   autoPosts                ScheduledPost[]
+  activity                 CreatorActivity[]
 
   @@unique([userId, channelId])
   @@index([channelId, active, deletedAt])
   @@index([active, subscriptionExpiresAt])
+}
+
+model CreatorActivity {
+  key String @id
+  creatorChannelId String
+  stage String
+  message String
+  url String?
+  createdAt DateTime @default(now())
+  creatorChannel CreatorChannel @relation(fields: [creatorChannelId], references: [id], onDelete: Cascade)
+  @@index([creatorChannelId, createdAt])
 }
 
 model CreatorLiveCapture {

@@ -346,12 +346,13 @@ async function publishInstagramPost(scheduledPost) {
     accessToken,
   });
   await prisma.scheduledPost.update({ where: { id: scheduledPost.id }, data: { platformPostId: publishedMedia.id } });
+  const permalink = await axios.get(`${INSTAGRAM_GRAPH_BASE_URL}/${publishedMedia.id}`, { params: { fields: 'permalink', access_token: accessToken }, timeout: 15000 }).then(response => response.data.permalink).catch(() => null);
 
   return {
     platform: "INSTAGRAM",
     platformPostId: publishedMedia.id,
     mediaId: publishedMedia.id,
-    url: "https://www.instagram.com/",
+    url: permalink || null,
     requestPayload: {
       instagramUserId,
       media_type: "REELS",

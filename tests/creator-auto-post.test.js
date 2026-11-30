@@ -9,7 +9,7 @@ const { Readable } = require('node:stream');
 function load(file, deps) {
   const filename = path.resolve(__dirname, '../server', file);
   const real = createRequire(filename);
-  const context = { require: name => deps[name] || real(name), module: { exports: {} }, __dirname: path.dirname(filename),
+  const context = { require: name => deps[name] || (name.includes('creatorActivityService') ? { recordActivity: async () => {} } : real(name)), module: { exports: {} }, __dirname: path.dirname(filename),
     process: { env: { CUSTOMER_AUTH_ENABLED: 'true' } }, console: { log() {}, warn() {}, error() {} }, URL, AbortSignal, Buffer, setTimeout, clearTimeout };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), context);
   return context.module.exports;

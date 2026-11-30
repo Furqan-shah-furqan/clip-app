@@ -14,10 +14,11 @@ function monitor() {
   const prisma = {
     $queryRaw:async()=>[],
     $transaction:async callback=>callback(prisma),
-    creatorChannel:{findUnique:async()=>channel,update:async()=>channel,findMany:async options=>options?.cursor ? [] : [channel]},
+    creatorChannel:{findUnique:async()=>channel,findFirst:async({where})=>where.userId===channel.userId && where.id===channel.id ? channel : null,update:async()=>channel,findMany:async options=>options?.cursor ? [] : [channel]},
     creatorVideo:{
       findUnique:async ({where})=> where.id ? videos.get(where.id) : [...videos.values()].find(v=>v.videoId===where.creatorChannelId_videoId.videoId),
       create:async ({data})=>{if([...videos.values()].some(v=>v.videoId===data.videoId)) throw Object.assign(Error(),{code:'P2002'});const v={id:'video-'+videos.size,...data};videos.set(v.id,v);return v;},
+      upsert:async ({where,create,update})=>{const current=[...videos.values()].find(v=>v.videoId===where.creatorChannelId_videoId.videoId);if(current)return Object.assign(current,update);const v={id:'video-'+videos.size,...create};videos.set(v.id,v);return v;},
       update:async ({where,data})=>Object.assign(videos.get(where.id),data),
       updateMany:async ({where,data})=>{const v=videos.get(where.id);if(v?.generationJobId===where.generationJobId)Object.assign(v,data);},
       findMany:async()=>[...videos.values()].filter(v=>v.status==='QUEUEING'),
@@ -34,7 +35,7 @@ function monitor() {
     '../services/creatorAutoPostService':{reconcileAutoPosts:async()=>{}},
     axios:{get:async url=>({data:url.endsWith('/videos') ? {items:[apiVideo]} : {items:[{contentDetails:{videoId:apiVideo.id,videoPublishedAt:apiVideo.snippet.publishedAt},snippet:{title:'New upload'}}]}})},
   };
-  const context={require:name=>dependencies[name] || realRequire(name),module:{exports:{}},process:{env:{YOUTUBE_API_KEY:'test-only'}},console:{info(){},warn(){},error(){}},URL,URLSearchParams,Buffer,setTimeout,setInterval};
+  const context={require:name=>dependencies[name] || realRequire(name),module:{exports:{}},process:{env:{YOUTUBE_API_KEY:'test-only'}},console:{log(){},info(){},warn(){},error(){}},URL,URLSearchParams,Buffer,setTimeout,setInterval};
   vm.runInNewContext(fs.readFileSync(filename,'utf8'),context);
   return {api:context.module.exports,channel,videos,jobs,queued,entry:{videoId:apiVideo.id,channelId:channel.channelId,title:'New upload'},setVideo:value=>apiVideo=value,video:()=>apiVideo,setQueueFailure:value=>failQueue=value};
 }
@@ -79,4 +80,28 @@ test('signed webhook is accepted, tampering rejected, and challenge is returned'
   let res=response();await m.api.receiveWebhook({params:{channelId:m.channel.id},body,get:()=>signature},res);assert.equal(res.code,204);assert.equal(m.jobs.size,1);
   res=response();await m.api.receiveWebhook({params:{channelId:m.channel.id},body:Buffer.from('tampered'),get:()=>signature},res);assert.equal(res.code,403);
   res=response();await m.api.verifyWebhook({params:{channelId:m.channel.id},query:{'hub.mode':'subscribe','hub.topic':`https://www.youtube.com/xml/feeds/videos.xml?channel_id=${m.channel.channelId}`,'hub.verify_token':m.channel.hubSecret,'hub.challenge':'challenge'}},res);assert.equal(res.code,200);assert.equal(res.text,'challenge');
+});
+
+async function runTestRoute(m, userId='owner') {
+  const route=m.api.router.stack.find(layer=>layer.route?.path==='/:id/test').route.stack[0].handle;
+  const response={status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+  await route({user:{id:userId},params:{id:m.channel.id},body:{url:'https://www.youtube.com/watch?v=newVideo001'}},response);
+  return response;
+}
+test('manual creator test queues one bounded clip and rejects duplicate and foreign-owner requests',async()=>{
+  const m=monitor();
+  assert.equal((await runTestRoute(m,'other-owner')).code,404);
+  assert.equal(m.jobs.size,0);
+  assert.equal((await runTestRoute(m)).body.success,true);
+  const request=[...m.jobs.values()][0].requestJson;
+  assert.equal(request.maxClips,1);
+  assert.equal(request.metadata.creatorTestMode,true);
+  assert.equal(request.metadata.testChannelId,m.channel.channelId);
+  assert.equal((await runTestRoute(m)).code,409);
+  assert.equal(m.jobs.size,1);
+});
+test('manual creator test rejects a video from another channel',async()=>{
+  const m=monitor();m.setVideo({...m.video(),snippet:{...m.video().snippet,channelId:'UC'+'z'.repeat(22)}});
+  assert.equal((await runTestRoute(m)).code,400);
+  assert.equal(m.jobs.size,0);
 });

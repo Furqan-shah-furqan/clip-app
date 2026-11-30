@@ -4,7 +4,7 @@ const crypto = require("node:crypto");
 const prisma = require("../lib/prisma");
 const customerAuth = require("../middleware/customerAuth");
 const { addGenerationJob } = require("../queue/generationQueue");
-const { handleLiveVideo, checkLiveChannel } = require("../services/creatorLiveService");
+const { handleLiveVideo, checkLiveChannel, queueLiveCapture } = require("../services/creatorLiveService");
 const { saveAutoPostSettings, reconcileAutoPosts } = require("../services/creatorAutoPostService");
 
 const HUB_URL = "https://pubsubhubbub.appspot.com/subscribe";
@@ -224,7 +224,7 @@ function videoDurationSeconds(video) {
   return match ? Number(match[1] || 0)*3600 + Number(match[2] || 0)*60 + Number(match[3] || 0) : 0;
 }
 
-async function queueTrackedUpload(channel, tracked, {duration = 0, retry = false} = {}) {
+async function queueTrackedUpload(channel, tracked, {duration = 0, retry = false, testMode = false} = {}) {
   if (!duration && (!tracked.generationJobId || retry)) {
     const info = await youtubeApi("videos",{part:"contentDetails",id:tracked.videoId});
     duration = videoDurationSeconds(info.items?.[0]);
@@ -246,10 +246,11 @@ async function queueTrackedUpload(channel, tracked, {duration = 0, retry = false
       userId:channel.userId, status:"QUEUED", progress:0,
       stage:"New creator upload detected; waiting for generation worker...",
       sourceType:"youtube", sourceUrl:current.videoUrl,
-      requestJson:{sourceType:"youtube",sourceUrl:current.videoUrl,maxClips:3,minScore:40,
+      requestJson:{sourceType:"youtube",sourceUrl:current.videoUrl,maxClips:testMode ? 1 : 3,minScore:40,
         clipLengthSec:45,minDurationSec:25,maxDurationSec:90,aspectRatio:"9:16",dualView:null,
         videoDurationSec:duration,
-        metadata:{title:current.title,duration,creatorChannelId:channel.id,creatorVideoId:current.id}},
+        metadata:{title:current.title,duration,creatorChannelId:channel.id,creatorVideoId:current.id,
+          ...(testMode ? {creatorTestMode:true,testVideoId:current.videoId,testChannelId:channel.channelId} : {})}},
     }});
     await tx.creatorVideo.update({where:{id:current.id},data:{generationJobId:created.id,status:"QUEUEING",errorMessage:null}});
     return created;
@@ -287,12 +288,14 @@ async function checkChannelUploads(channel) {
 async function pollUploads() {
   if (uploadPollRunning || !customerAuth.enabled()) return;
   uploadPollRunning = true;
+  console.log('[CreatorMonitor] Poll started');
   try {
     let cursor;
     while (true) {
       const channels = await prisma.creatorChannel.findMany({where:{active:true,deletedAt:null},orderBy:{id:"asc"},take:100,...(cursor ? {cursor:{id:cursor},skip:1} : {})});
       if (!channels.length) break;
       for (const channel of channels) {
+        console.log(`[CreatorMonitor] Checking ${channel.id} live=${channel.liveClippingEnabled}`);
         await reconcileAutoPosts(channel);
         await checkLiveChannel(channel).catch(error => console.warn("[CreatorMonitor] Live check failed:", error.code || "LIVE_CHECK_FAILED"));
         const pending = await prisma.creatorVideo.findMany({where:{creatorChannelId:channel.id,status:"QUEUEING"}});
@@ -301,7 +304,7 @@ async function pollUploads() {
       }
       cursor = channels.at(-1).id;
     }
-  } finally { uploadPollRunning = false; }
+  } finally { uploadPollRunning = false; console.log('[CreatorMonitor] Poll finished'); }
 }
 
 async function seedExistingUploads(channel) {
@@ -355,7 +358,8 @@ async function listChannels(userId) {
     include: {
       videos: { where: { status: { not: "EXISTING" } }, orderBy: { createdAt: "desc" }, take: 8 },
       liveCaptures: { orderBy: { createdAt: "desc" }, take: 8 },
-      autoPosts: { orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, automationKey: true, platform: true, status: true, scheduledFor: true, platformPostId: true, errorMessage: true } },
+      activity: { orderBy: { createdAt: 'desc' }, take: 40 },
+      autoPosts: { orderBy: { createdAt: 'desc' }, take: 30, select: { id: true, automationKey: true, platform: true, status: true, scheduledFor: true, platformPostId: true, platformPostUrl: true, errorMessage: true } },
     },
   });
   for (const channel of channels) {
@@ -378,6 +382,7 @@ async function listChannels(userId) {
     liveTitle: channel.liveTitle, lastLiveCheckAt: channel.lastLiveCheckAt, liveError: channel.liveError,
     autoPostEnabled: channel.autoPostEnabled, autoPostSettings: channel.autoPostSettings, autoPostError: channel.autoPostError,
     autoPosts: channel.autoPosts,
+    activity: channel.activity,
     videos: channel.videos.map(video => {
       const job = jobMap.get(video.generationJobId) || null;
       const clips = Array.isArray(job?.resultJson?.clips) ? job.resultJson.clips.map(clip => ({
@@ -487,6 +492,38 @@ router.patch('/:id/auto-post', apiHandler(async (req, res) => {
   if (!requireOwner(req, res)) return;
   await saveAutoPostSettings(req.user.id, req.params.id, req.body);
   res.json({ success: true });
+}));
+
+router.post('/:id/check-live', apiHandler(async (req, res) => {
+  const channel = await getOwnedChannel(req.user.id, req.params.id);
+  if (!channel.active || !channel.liveClippingEnabled) throw routeError(409, 'Enable live clipping and resume this creator first.');
+  await checkLiveChannel(channel);
+  res.json({ success: true });
+}));
+
+router.post('/:id/test', apiHandler(async (req, res) => {
+  const channel = await getOwnedChannel(req.user.id, req.params.id);
+  if (!channel.active) throw routeError(409, 'Resume this creator before running a test.');
+  const parsed = parseCreatorUrl(req.body?.url);
+  if (parsed.kind !== 'video' || !/^[\w-]{11}$/.test(parsed.value)) throw routeError(400, 'Paste a public YouTube video URL from this creator.');
+  const result = await youtubeApi('videos', { part: 'snippet,contentDetails', id: parsed.value });
+  const video = result.items?.[0];
+  if (video?.snippet?.channelId !== channel.channelId) throw routeError(400, 'Use a video published by this monitored creator.');
+  if (video.snippet.liveBroadcastContent === 'live') {
+    if (!channel.liveClippingEnabled) throw routeError(409, 'Enable live clipping before testing an active broadcast.');
+    await queueLiveCapture(channel, { id: video.id, title: video.snippet.title });
+    return res.json({ success: true, message: 'A bounded live section was queued. Check recent activity for progress.' });
+  }
+  const existing = await prisma.creatorVideo.findUnique({ where: { creatorChannelId_videoId: { creatorChannelId: channel.id, videoId: video.id } } });
+  if (existing?.generationJobId) {
+    const previous = await prisma.generationJob.findUnique({ where: { id: existing.generationJobId }, select: { status: true } });
+    if (previous?.status !== 'FAILED') throw routeError(409, 'This video already has a clipping job. Check its recent activity.');
+  }
+  const tracked = await prisma.creatorVideo.upsert({ where: { creatorChannelId_videoId: { creatorChannelId: channel.id, videoId: video.id } },
+    update: { status: 'QUEUEING' }, create: { creatorChannelId: channel.id, videoId: video.id, title: video.snippet.title,
+      videoUrl: `https://www.youtube.com/watch?v=${video.id}`, status: 'QUEUEING' } });
+  await queueTrackedUpload(channel, tracked, { duration: videoDurationSeconds(video), testMode: true, retry: Boolean(existing?.generationJobId) });
+  res.json({ success: true, message: 'Test queued for one clip. Your saved auto-posting settings apply.' });
 }));
 
 router.delete("/:id", apiHandler(async (req, res) => {

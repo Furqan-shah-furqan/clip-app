@@ -1,6 +1,7 @@
 const prisma = require("../../lib/prisma");
 const { publishYouTubePost } = require("./youtubePublisher");
 const { publishInstagramPost } = require("./instagramPublisher");
+const { recordActivity } = require('../creatorActivityService');
 
 const RUNNABLE_STATUSES = ["DRAFT", "QUEUED", "FAILED", "RETRYING"];
 const PROCESSING_TIMEOUT_MS = 10 * 60 * 1000;
@@ -30,6 +31,7 @@ function normalizePublishResult(result) {
   return {
     platform: result?.platform || "",
     platformPostId,
+    platformPostUrl: result?.url || null,
     requestPayload,
     responsePayload,
   };
@@ -344,12 +346,14 @@ async function runScheduledPostById(
         data: {
           status: "PUBLISHED",
           platformPostId: normalizedPublishResult.platformPostId,
+          platformPostUrl: normalizedPublishResult.platformPostUrl,
           errorMessage: null,
           publishedAt: new Date(),
         },
       }),
     ]);
 
+    await recordActivity(scheduledPost.creatorChannelId, `${scheduledPostId}:posted`, 'Posted', `${scheduledPost.platform} post published`, normalizedPublishResult.platformPostUrl).catch(() => {});
     console.log("[PublishRunner] Published schedule successfully:", {
       scheduledPostId,
       platformPostId: normalizedPublishResult.platformPostId,
@@ -357,6 +361,7 @@ async function runScheduledPostById(
 
     return normalizedPublishResult;
   } catch (error) {
+    await recordActivity(scheduledPost.creatorChannelId, `${scheduledPostId}:failed`, 'Failed', `${getErrorMessage(error)} Reconnect this account or retry from Publishing.`).catch(() => {});
     console.error("[PublishRunner] Publish failed:", {
       scheduledPostId,
       message: getErrorMessage(error),

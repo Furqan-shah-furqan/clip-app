@@ -73,6 +73,21 @@ async function liveInfo(url, requireFormats = false) {
 
 async function findChannelLive(channelId) {
   if (!/^UC[\w-]{22}$/.test(channelId)) throw new Error("Invalid creator channel ID.");
+  // One videos.list unit verifies candidates from the public page; never spend search.list quota per poll.
+  if (process.env.YOUTUBE_API_KEY?.trim()) {
+    try {
+      const page = await axios.get(`https://www.youtube.com/channel/${channelId}/live`, { timeout: 15000, maxContentLength: 3000000 });
+      const ids = [...new Set([...String(page.data).matchAll(/"videoId"\s*:\s*"([\w-]{11})"/g)].map(match => match[1]))].slice(0, 50);
+      if (ids.length) {
+        const response = await axios.get('https://www.googleapis.com/youtube/v3/videos', { params: { part: 'snippet,liveStreamingDetails', id: ids.join(','), key: process.env.YOUTUBE_API_KEY.trim() }, timeout: 12000 });
+        const candidates = (response.data.items || []).filter(video => video.snippet?.channelId === channelId);
+        const live = candidates.find(video => video.snippet.liveBroadcastContent === 'live' && !video.liveStreamingDetails?.actualEndTime)
+          || candidates.find(video => video.snippet.liveBroadcastContent === 'upcoming');
+        if (live) return { id: live.id, channel_id: channelId, title: live.snippet.title, is_live: live.snippet.liveBroadcastContent === 'live', live_status: live.snippet.liveBroadcastContent === 'live' ? 'is_live' : 'is_upcoming' };
+        if (candidates.length) return null;
+      }
+    } catch { /* Keep the bounded extractor fallback when the public page or API is unavailable. */ }
+  }
   try {
     const info = await verifyLiveOwner(await liveInfo(`https://www.youtube.com/channel/${channelId}/live`), channelId);
     return info.is_live || info.live_status === "is_upcoming" ? info : null;
@@ -109,7 +124,7 @@ function captureStream({ inputUrl, audioUrl, outputPath, durationSec, isCancelle
       "-c:v", "copy", "-threads", "1",
       "-c:a", "aac", "-movflags", "+faststart", outputPath,
     ], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
-    let settled = false, checking = false;
+    let settled = false, checking = false, stderr = '';
     const finish = error => {
       if (settled) return;
       settled = true;
@@ -130,22 +145,23 @@ function captureStream({ inputUrl, audioUrl, outputPath, durationSec, isCancelle
       finally { checking = false; }
     }, 5000);
     // Drain stderr without exposing signed media URLs or provider credentials.
-    child.stderr.on("data", () => {});
+    child.stderr.on("data", data => { stderr = (stderr + data.toString()).slice(-8000); });
     child.on("error", () => finish(captureError("The live recording tool could not start.")));
-    child.on("close", code => finish(code === 0 ? null : captureError("The live stream could not be recorded. It may have ended or YouTube blocked access.")));
+    child.on("close", code => finish(code === 0 ? null : captureError(`The live stream could not be recorded. ${lookupError(new Error(stderr)).diagnostic}. Check source access or retry after the stream resumes.`)));
   });
 }
 
-async function prepareLiveCapture({ payload, sourceDir, isCancelled, onProgress }) {
+async function prepareLiveCapture({ payload, sourceDir, isCancelled, onProgress, testMode = false }) {
   if (await isCancelled()) throw new Error("Job cancelled by user");
-  const videoId = payload.metadata?.liveVideoId;
+  const videoId = testMode ? payload.metadata?.testVideoId : payload.metadata?.liveVideoId;
+  const channelId = testMode ? payload.metadata?.testChannelId : payload.metadata?.liveChannelId;
   if (!/^[\w-]{11}$/.test(videoId || "")) throw new Error("Invalid live video ID.");
-  const durationSec = Math.max(30, Math.min(300, Number(process.env.LIVE_CAPTURE_SECONDS) || 120));
-  await onProgress(5, "Connecting to the creator's live stream...");
+  const durationSec = testMode ? 60 : Math.max(30, Math.min(300, Number(process.env.LIVE_CAPTURE_SECONDS) || 120));
+  await onProgress(5, testMode ? 'Preparing a bounded test excerpt...' : "Connecting to the creator's live stream...");
   const info = await liveInfo(`https://www.youtube.com/watch?v=${videoId}`, true)
-    .then(info => verifyLiveOwner(info, payload.metadata.liveChannelId))
+    .then(info => verifyLiveOwner(info, channelId))
     .catch(error => { throw captureError(error.liveLookupError ? error.message : "YouTube could not open or verify this live stream. ClipFlow will try the next section."); });
-  if (!info.is_live || info.channel_id !== payload.metadata.liveChannelId) throw captureError("This creator is no longer live. Waiting for the next broadcast.");
+  if ((!testMode && !info.is_live) || info.channel_id !== channelId) throw captureError("This creator is no longer live. Waiting for the next broadcast.");
   // YouTube live HLS may expose video and audio separately. Both inputs are bounded.
   const formats = videoFormats(info);
   const economical = formats.filter(f => (Number(f.height) || 0) <= 720);
@@ -162,7 +178,7 @@ async function prepareLiveCapture({ payload, sourceDir, isCancelled, onProgress 
   const inputUrl = mediaUrl(selected.url), audioUrl = audio ? mediaUrl(audio.url) : null;
   const inputPath = path.join(sourceDir, "live-capture.mp4");
   fs.mkdirSync(sourceDir, { recursive: true });
-  await onProgress(8, `Recording a ${durationSec}-second live section...`);
+  await onProgress(8, testMode ? `Recording a ${durationSec}-second test excerpt...` : `Recording a ${durationSec}-second live section...`);
   try {
     await captureStream({ inputUrl, audioUrl, outputPath: inputPath, durationSec, isCancelled });
     return { ...payload, sourceType: "upload", inputPath, sourceUrl: null, videoDurationSec: durationSec,

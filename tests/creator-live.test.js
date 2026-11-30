@@ -10,7 +10,7 @@ const { spawnSync } = require('node:child_process');
 function load(name, deps, extra = {}) {
   const file = path.resolve(__dirname, '../server/services', name + '.js');
   const real = createRequire(file);
-  const context = vm.createContext({ require: n => deps[n] || real(n), module: { exports: {} },
+  const context = vm.createContext({ require: n => deps[n] || (n.includes('creatorActivityService') ? { recordActivity: async () => {} } : real(n)), module: { exports: {} },
     process: { env: {} }, console: { warn() {} }, URL, setTimeout, clearTimeout, setInterval, clearInterval, ...extra });
   vm.runInContext(fs.readFileSync(file, 'utf8'), context);
   return context;
@@ -239,4 +239,28 @@ test('YouTube arguments enable each JavaScript runtime separately', () => {
   const { buildYtDlpBaseArgs } = require('../server/services/youtubeDownloader');
   const args = buildYtDlpBaseArgs({ targetUrl: 'https://www.youtube.com/watch?v=liveVideo01', simulate: true });
   assert.deepEqual(args.flatMap((arg, i) => arg === '--js-runtimes' ? [args[i + 1]] : []), ['deno', 'node']);
+});
+
+test('cheap live discovery verifies the owner and uses videos.list instead of search', async () => {
+  const channelId = 'UC' + 'a'.repeat(22), calls = [];
+  const h = load('liveCaptureService', { axios: { get: async (url, options) => {
+    calls.push(url);
+    if (url.includes('/channel/')) return { data: '"videoId":"liveVideo01"' };
+    return { data: { items: [{ id: 'liveVideo01', snippet: { channelId, title: 'Verified live', liveBroadcastContent: 'live' } }] } };
+  } }, './youtubeDownloader': { runCommand: async () => { throw Error('Expensive extractor should not run'); } } }, { process: { env: { YOUTUBE_API_KEY: 'fixture' } } });
+  const result = await h.module.exports.findChannelLive(channelId);
+  assert.equal(result.is_live, true); assert.equal(result.channel_id, channelId);
+  assert.equal(calls.length, 2); assert.ok(calls.every(url => !url.includes('/search')));
+});
+
+test('manual archive test records only 60 seconds and normal live mode rejects an archive', async () => {
+  const h=load('liveCaptureService',{'./youtubeDownloader':{
+    getYtDlpPath:()=> 'yt-dlp',resolveYouTubeCookieFile:()=>({valid:false}),buildYtDlpBaseArgs:()=>[],
+    runCommand:async()=>({stdout:JSON.stringify({id:'testVideo01',channel_id:'channel',is_live:false,formats:[{url:'https://manifest.googlevideo.com/source',height:720,vcodec:'avc1',acodec:'aac'}]})}),
+  }});
+  vm.runInContext('captureStream = async options => { globalThis.recording = options; };',h);
+  const options={sourceDir:os.tmpdir(),isCancelled:async()=>false,onProgress:async()=>{},payload:{metadata:{testVideoId:'testVideo01',testChannelId:'channel'}}};
+  const payload=await h.module.exports.prepareLiveCapture({...options,testMode:true});
+  assert.equal(h.recording.durationSec,60);assert.equal(payload.videoDurationSec,60);
+  await assert.rejects(h.module.exports.prepareLiveCapture({...options,payload:{metadata:{liveVideoId:'testVideo01',liveChannelId:'channel'}}}),/no longer live/);
 });
