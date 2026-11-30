@@ -89,8 +89,8 @@
 .creator-generated-clip { display: grid; flex: 0 0 var(--length-132px); gap: var(--length-7px); align-content: start; }
 .creator-generated-preview { display: block; width: var(--length-132px); aspect-ratio: 9 / 16; max-height: var(--length-236px); border: var(--length-1px) solid color-mix(in srgb, var(--customer-text, var(--palette-cream)) var(--length-10percent), transparent); border-radius: var(--length-16px); background: var(--palette-ink); object-fit: contain; }
 .creator-generated-title { overflow: hidden; color: var(--customer-text); font-size: var(--length-11px); text-overflow: ellipsis; white-space: nowrap; }
-.creator-generated-download { justify-self: start; color:var(--cf-ink); font-size: var(--length-11px); text-decoration: none; }
-.creator-generated-download:hover { text-decoration: underline; }
+.creator-generated-download { justify-self: start; color:var(--cf-ink); font-size: var(--length-11px); text-decoration: none; }@media (hover: hover) and (pointer: fine) {
+.creator-generated-download:hover { text-decoration: underline; }}
 .creator-action:focus-visible, .creator-primary:focus-visible, .creator-refresh:focus-visible, .creator-topbar-actions :focus-visible, .creator-home-link:focus-visible, .creator-form input:not(.cf-search-input):focus-visible { outline: var(--length-2px) solid var(--palette-amber) !important; outline-offset: var(--length-3px); }
 .creator-scope-note { margin: var(--length-14px) var(--length-2px) 0; color: var(--customer-muted); font-size: var(--length-10px); line-height: 1.45; }
 .creator-monitor-page .sr-only { position: absolute; width: var(--length-1px); height: var(--length-1px); padding: 0; margin: var(--length-negative-1px); overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

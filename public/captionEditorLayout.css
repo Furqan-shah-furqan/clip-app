@@ -122,7 +122,7 @@ body.caption-editor-page {
   justify-content: center !important;
   gap: var(--length-6px) !important;
   cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   text-decoration: none !important;
   white-space: nowrap !important;
   box-sizing: border-box !important;
@@ -131,11 +131,11 @@ body.caption-editor-page {
 .ce-topbar .ce-back-btn {
   background: var(--palette-ink) !important;
   color:var(--cf-ink) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-topbar .ce-back-btn:hover {
   background: var(--palette-night) !important;
-}
+}}
 
 .ce-topbar .ce-status-chip {
   height: var(--length-28px) !important;
@@ -161,11 +161,11 @@ body.caption-editor-page {
 .ce-topbar .ce-sync-btn {
   background: var(--palette-ink) !important;
   color:var(--cf-ink) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-topbar .ce-sync-btn:hover {
   background: var(--palette-night) !important;
-}
+}}
 
 .ce-topbar .day-night-toggle {
   background: var(--palette-ink) !important;
@@ -175,20 +175,20 @@ body.caption-editor-page {
 .ce-topbar .ce-btn--publish {
   background: var(--palette-ink) !important;
   color:var(--cf-ink) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-topbar .ce-btn--publish:hover {
   background: var(--palette-night) !important;
-}
+}}
 
 .ce-topbar .ce-btn--primary {
-  background: linear-gradient(135deg, var(--palette-iris) var(--length-0percent), var(--palette-iris) var(--length-100percent)) !important;
+  background: linear-gradient(135deg, var(--palette-amber) var(--length-0percent), var(--palette-amber) var(--length-100percent)) !important;
   color:var(--cf-ink) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-topbar .ce-btn--primary:hover {
   filter: brightness(1.1) !important;
-}
+}}
 
 /* ─── MAIN FIRST-FOLD LAYOUT (80/20 INVERTED GRID) ─── */
 .ce-shell {
@@ -419,12 +419,12 @@ body.caption-editor-page {
   align-items: center !important;
   justify-content: center !important;
   padding: 0 var(--length-4px) !important;
-  transition: all 0.15s ease !important;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   white-space: nowrap !important;
 }
 
 .ce-pill-opt.is-active {
-  background-color: var(--palette-iris) !important;
+  background-color: var(--palette-amber) !important;
   color:var(--cf-ink) !important;
   box-shadow: 0 var(--length-1px) var(--length-4px) color-mix(in srgb,var(--palette-ink) var(--length-30percent),transparent) !important;
 }
@@ -536,7 +536,7 @@ body.caption-editor-page {
 
 .color-swatch-btn.active {
   transform: scale(1.15) !important;
-  box-shadow: 0 0 0 var(--length-2px) var(--palette-iris) !important;
+  box-shadow: 0 0 0 var(--length-2px) var(--palette-amber) !important;
 }
 
 /* Position Presets & Alignment in Card 2 */
@@ -570,13 +570,13 @@ body.caption-editor-page {
   display: grid !important;
   place-items: center !important;
   cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
 }
 
 .duration-btn.active,
 .ce-align-btn.is-active,
 .ce-align-btn[aria-pressed="true"] {
-  background-color: var(--palette-iris) !important;
+  background-color: var(--palette-amber) !important;
   color:var(--cf-ink) !important;
 }
 
@@ -650,7 +650,7 @@ body.caption-editor-page {
   width: var(--length-10px) !important;
   height: var(--length-10px) !important;
   border-radius: var(--length-5px) !important;
-  background-color: var(--palette-iris) !important;
+  background-color: var(--palette-amber) !important;
   position: absolute !important;
   top: var(--length-1px) !important;
   left: var(--length-1px) !important;
@@ -710,17 +710,17 @@ body.caption-editor-page {
   justify-content: space-between !important;
   cursor: pointer !important;
   margin-bottom: var(--length-4px) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-btn--browse-presets:hover {
   background-color: var(--palette-night) !important;
-}
+}}
 
 .preset-browse-badge {
   font-size: var(--length-9px) !important;
   padding: var(--length-1px) var(--length-5px) !important;
   border-radius: var(--length-5px) !important;
-  background: color-mix(in srgb,var(--palette-iris) var(--length-20percent),transparent) !important;
+  background: color-mix(in srgb,var(--palette-amber) var(--length-20percent),transparent) !important;
   color:var(--cf-ink) !important;
   font-weight:600 !important;
 }
@@ -759,16 +759,16 @@ body.caption-editor-page {
   justify-content: center !important;
   gap: var(--length-3px) !important;
   cursor: pointer !important;
-  transition: all 0.15s ease !important;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   box-sizing: border-box !important;
   overflow: hidden !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .preset-card:hover {
   background-color: var(--palette-ink) !important;
   border-color: color-mix(in srgb,var(--palette-cream) var(--length-22percent),transparent) !important;
   transform: translateY(var(--length-negative-1px)) !important;
-}
+}}
 
 .preset-card.is-active,
 .preset-card.preset-card--active {
@@ -832,13 +832,13 @@ body.caption-editor-page {
   justify-content: center !important;
   gap: var(--length-6px) !important;
   box-shadow: 0 var(--length-4px) var(--length-14px) color-mix(in srgb,var(--palette-amber) var(--length-30percent),transparent) !important;
-  transition: all 0.15s ease !important;
-}
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
+}@media (hover: hover) and (pointer: fine) {
 
 .ce-btn--export-hero:hover {
   filter: brightness(1.08) !important;
   transform: translateY(var(--length-negative-1px)) !important;
-}
+}}
 
 /* ─── PART 4: MOBILE PREVIEW FRAME RESIZING (+100px HEIGHT, +30px WIDTH) ─── */
 .ce-preview-panel {
@@ -982,12 +982,12 @@ body.caption-editor-page {
 .ce-video-play-btn.is-playing {
   opacity: 0 !important;
   pointer-events: none !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .caption-video-wrap:hover .ce-video-play-btn.is-playing {
   opacity: 0.6 !important;
   pointer-events: auto !important;
-}
+}}
 
 .ce-video-controls-bar {
   position: absolute !important;
@@ -1029,7 +1029,7 @@ body.caption-editor-page {
 
 .ce-video-scrubber-progress {
   height: var(--length-100percent) !important;
-  background: linear-gradient(90deg, var(--palette-iris), var(--palette-iris)) !important;
+  background: linear-gradient(90deg, var(--palette-amber), var(--palette-amber)) !important;
   border-radius: var(--length-5px) !important;
   width: var(--length-0percent) !important;
   transition: width 0.05s linear !important;
@@ -1149,16 +1149,16 @@ body.caption-editor-page {
   align-items: center !important;
   justify-content: center !important;
   cursor: pointer !important;
-  transition: all 0.18s ease !important;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   padding: 0 !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .presets-drawer-close:hover {
   background: var(--palette-night) !important;
   color:var(--cf-ink) !important;
   border-color: color-mix(in srgb,var(--palette-cream) var(--length-25percent),transparent) !important;
   transform: scale(1.05) !important;
-}
+}}
 
 .presets-drawer-search-bar {
   width: var(--length-100percent) !important;
@@ -1184,8 +1184,8 @@ body.caption-editor-page {
 
 .presets-search-input:focus {
   outline: none !important;
-  border-color: var(--palette-iris) !important;
-  box-shadow: 0 0 0 var(--length-2px) color-mix(in srgb,var(--palette-iris) var(--length-20percent),transparent) !important;
+  border-color: var(--palette-amber) !important;
+  box-shadow: 0 0 0 var(--length-2px) color-mix(in srgb,var(--palette-amber) var(--length-20percent),transparent) !important;
 }
 
 .presets-search-icon {
@@ -1208,11 +1208,11 @@ body.caption-editor-page {
   font-size: var(--length-14px) !important;
   cursor: pointer !important;
   padding: var(--length-4px) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .presets-search-clear:hover {
   color:var(--cf-ink) !important;
-}
+}}
 
 .presets-drawer-categories {
   display: flex !important;
@@ -1238,23 +1238,23 @@ body.caption-editor-page {
   font-weight:600 !important;
   cursor: pointer !important;
   white-space: nowrap !important;
-  transition: all 0.15s ease !important;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   flex-shrink: 0 !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .preset-category-pill:hover {
   background: var(--palette-ink) !important;
   color:var(--cf-ink) !important;
-}
+}}
 
 .preset-category-pill.is-active {
-  background: var(--palette-iris) !important;
+  background: var(--palette-amber) !important;
   color:var(--cf-ink) !important;
-  border-color: var(--palette-iris) !important;
-  box-shadow: 0 var(--length-2px) var(--length-10px) color-mix(in srgb,var(--palette-iris) var(--length-30percent),transparent) !important;
+  border-color: var(--palette-amber) !important;
+  box-shadow: 0 var(--length-2px) var(--length-10px) color-mix(in srgb,var(--palette-amber) var(--length-30percent),transparent) !important;
 }
 
 .presets-drawer-body {
@@ -1294,16 +1294,16 @@ body.caption-editor-page {
   display: flex !important;
   flex-direction: column !important;
   text-align: left !important;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1),opacity 160ms cubic-bezier(0.23,1,0.32,1);
   user-select: none !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .preset-gallery-card:hover {
   background: var(--palette-ink) !important;
-  border-color: var(--palette-iris) !important;
+  border-color: var(--palette-amber) !important;
   transform: translateY(var(--length-negative-2px)) !important;
-  box-shadow: 0 var(--length-8px) var(--length-24px) color-mix(in srgb,var(--palette-ink) var(--length-50percent),transparent), 0 0 var(--length-12px) color-mix(in srgb,var(--palette-iris) var(--length-20percent),transparent) !important;
-}
+  box-shadow: 0 var(--length-8px) var(--length-24px) color-mix(in srgb,var(--palette-ink) var(--length-50percent),transparent), 0 0 var(--length-12px) color-mix(in srgb,var(--palette-amber) var(--length-20percent),transparent) !important;
+}}
 
 .preset-gallery-card.is-active {
   border-color: var(--palette-cream) !important;
@@ -1342,11 +1342,11 @@ body.caption-editor-page {
   word-break: normal !important;
   overflow-wrap: break-word !important;
   max-width: var(--length-96percent) !important;
-}
+}@media (hover: hover) and (pointer: fine) {
 
 .preset-gallery-card:hover .preset-card-rendered-text {
   transform: scale(1.04) !important;
-}
+}}
 
 .preset-card-info {
   padding: var(--length-4px) var(--length-8px) !important;
@@ -1528,7 +1528,7 @@ html:has(.caption-editor-page), body.caption-editor-page {
 .caption-editor-page .ce-preview-panel { height: var(--length-100percent) !important; min-height: 0 !important; }
 .caption-editor-page .ce-video-scrubber-track {
   appearance: none; -webkit-appearance: none; min-width: 0; padding: 0;
-  background: linear-gradient(90deg, var(--palette-iris) var(--seek-progress, var(--length-0percent)), color-mix(in srgb,var(--palette-cream) var(--length-28percent),transparent) var(--seek-progress, var(--length-0percent)));
+  background: linear-gradient(90deg, var(--palette-amber) var(--seek-progress, var(--length-0percent)), color-mix(in srgb,var(--palette-cream) var(--length-28percent),transparent) var(--seek-progress, var(--length-0percent)));
   height: var(--length-6px); border: 0; border-radius: var(--length-3px);
 }
 .caption-editor-page .ce-video-scrubber-track::-webkit-slider-thumb {
@@ -1550,8 +1550,8 @@ body.caption-editor-page.theme-light :is(.ce-val-tag, .ce-input, .ce-input-num, 
 }
 body.caption-editor-page.theme-light .ce-range::-webkit-slider-runnable-track { background: var(--palette-cream) !important; }
 body.caption-editor-page.theme-light .ce-range::-moz-range-track { background: var(--palette-cream) !important; }
-body.caption-editor-page.theme-light .ce-range::-webkit-slider-thumb { background: var(--palette-iris) !important; }
-body.caption-editor-page.theme-light .ce-range::-moz-range-thumb { background: var(--palette-iris) !important; }
+body.caption-editor-page.theme-light .ce-range::-webkit-slider-thumb { background: var(--palette-amber) !important; }
+body.caption-editor-page.theme-light .ce-range::-moz-range-thumb { background: var(--palette-amber) !important; }
 @media (max-width: 760px) {
   .caption-editor-page .ce-layout, #controlsWorkspace[data-grid] { height: auto !important; overflow: visible !important; }
   #controlsWorkspace[data-grid] { grid-template-rows: auto auto !important; }
@@ -1581,7 +1581,7 @@ body.caption-editor-page.theme-light .ce-range::-moz-range-thumb { background: v
 .caption-editor-page .ce-color-rows-grid { gap: var(--length-10px) !important; }
 .caption-editor-page :is(.ce-color-block, .ce-shadow-block) { padding: var(--length-9px) !important; background: var(--panel-3) !important; border-radius: var(--length-15px) !important; }
 .caption-editor-page .ce-box-toolbar .ce-btn { min-height: var(--length-32px) !important; height: var(--length-32px) !important; padding: 0 var(--length-12px) !important; font-size: var(--length-12px) !important; font-weight:600 !important; background: var(--panel-3) !important; color: var(--text) !important; }
-.caption-editor-page .ce-box-toolbar #capDoneEditing { background: var(--palette-iris) !important; color:var(--cf-ink) !important; }
+.caption-editor-page .ce-box-toolbar #capDoneEditing { background: var(--palette-amber) !important; color:var(--cf-ink) !important; }
 .caption-editor-page .ce-topbar :is(.ce-back-btn, .ce-sync-btn, .day-night-toggle, .ce-btn) { border-radius: var(--length-15px) !important; padding-inline: var(--length-12px) !important; }
 
 /* Trade 100px from the lower editor row to the upper row; scrolling stays inside each card. */
@@ -1598,14 +1598,14 @@ body.caption-editor-page.theme-light .ce-range::-moz-range-thumb { background: v
 .caption-editor-page .ce-video-bar-play-btn { width: var(--length-32px) !important; height: var(--length-32px) !important; flex: 0 0 var(--length-32px) !important; }
 .caption-editor-page .ce-video-bar-play-btn svg { width: var(--length-17px) !important; height: var(--length-17px) !important; }
 .caption-editor-page .ce-video-scrubber-track { height: var(--length-28px) !important; min-height: var(--length-28px) !important; background: transparent !important; }
-.caption-editor-page .ce-video-scrubber-track::-webkit-slider-runnable-track { height: var(--length-8px); border-radius: var(--length-5px); background: linear-gradient(90deg, var(--palette-iris) var(--seek-progress, var(--length-0percent)), color-mix(in srgb,var(--palette-cream) var(--length-40percent),transparent) var(--seek-progress, var(--length-0percent))); }
-.caption-editor-page .ce-video-scrubber-track::-moz-range-track { height: var(--length-8px); border-radius: var(--length-5px); background: linear-gradient(90deg, var(--palette-iris) var(--seek-progress, var(--length-0percent)), color-mix(in srgb,var(--palette-cream) var(--length-40percent),transparent) var(--seek-progress, var(--length-0percent))); }
+.caption-editor-page .ce-video-scrubber-track::-webkit-slider-runnable-track { height: var(--length-8px); border-radius: var(--length-5px); background: linear-gradient(90deg, var(--palette-amber) var(--seek-progress, var(--length-0percent)), color-mix(in srgb,var(--palette-cream) var(--length-40percent),transparent) var(--seek-progress, var(--length-0percent))); }
+.caption-editor-page .ce-video-scrubber-track::-moz-range-track { height: var(--length-8px); border-radius: var(--length-5px); background: linear-gradient(90deg, var(--palette-amber) var(--seek-progress, var(--length-0percent)), color-mix(in srgb,var(--palette-cream) var(--length-40percent),transparent) var(--seek-progress, var(--length-0percent))); }
 
 /* Keep editor slider tracks blue and thumbs white in both themes. */
 body.caption-editor-page .ce-range::-webkit-slider-runnable-track,
-body.caption-editor-page .ce-video-scrubber-track::-webkit-slider-runnable-track { background: var(--palette-iris) !important; }
+body.caption-editor-page .ce-video-scrubber-track::-webkit-slider-runnable-track { background: var(--palette-amber) !important; }
 body.caption-editor-page .ce-range::-moz-range-track,
-body.caption-editor-page .ce-video-scrubber-track::-moz-range-track { background: var(--palette-iris) !important; }
+body.caption-editor-page .ce-video-scrubber-track::-moz-range-track { background: var(--palette-amber) !important; }
 body.caption-editor-page .ce-range::-webkit-slider-thumb,
 body.caption-editor-page .ce-video-scrubber-track::-webkit-slider-thumb { background: var(--palette-cream) !important; }
 body.caption-editor-page .ce-range::-moz-range-thumb,

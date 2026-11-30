@@ -4,9 +4,9 @@ html:not(.theme-dark) body.customer-page,body.theme-light{--cf-nav-surface:var(-
 .cf-navigation{display:inline-flex!important;align-items:center;gap:var(--length-8px)!important;flex:0 0 auto;margin-left:var(--length-8px);position:relative;z-index:2100}
 .cf-navigation .cf-icon-control,body .cf-back-control{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:var(--length-30px)!important;height:var(--length-30px)!important;min-width:var(--length-30px)!important;min-height:var(--length-30px)!important;max-height:var(--length-30px)!important;flex:0 0 var(--length-30px)!important;padding:0!important;border:0!important;border-radius:var(--length-50percent)!important;background:var(--cf-nav-surface)!important;color:var(--cf-nav-text)!important;text-decoration:none!important;cursor:pointer;list-style:none}
 .cf-icon-control svg,.cf-back-control svg{width:var(--length-18px);height:var(--length-18px);flex:none;pointer-events:none}
-.cf-navigation summary::-webkit-details-marker{display:none}
-.cf-navigation a:hover,.cf-navigation summary:hover,.cf-back-control:hover{background:var(--cf-nav-hover)!important}
-.cf-navigation :focus-visible,body .cf-back-control:focus-visible{outline:var(--length-2px) solid var(--palette-iris)!important;outline-offset:var(--length-3px)!important}
+.cf-navigation summary::-webkit-details-marker{display:none}@media (hover: hover) and (pointer: fine) {
+.cf-navigation a:hover,.cf-navigation summary:hover,.cf-back-control:hover{background:var(--cf-nav-hover)!important}}
+.cf-navigation :focus-visible,body .cf-back-control:focus-visible{outline:var(--length-2px) solid var(--palette-amber)!important;outline-offset:var(--length-3px)!important}
 .cf-settings-links{position:absolute;right:0;top:calc(var(--length-100percent) + var(--length-8px));width:min(var(--length-220px),calc(var(--length-100vw) - var(--length-32px)));padding:var(--length-8px);border-radius:var(--length-18px);background:var(--cf-nav-surface);color:var(--cf-nav-text);box-shadow:0 var(--length-6px) var(--length-18px) color-mix(in srgb,var(--palette-ink) var(--length-20point-00percent),transparent)}
 .cf-settings-links a{display:block;padding:var(--length-10px) var(--length-12px);border-radius:var(--length-12px);color:inherit!important;text-decoration:none;font:500 var(--length-14px)/var(--length-20px) Inter,system-ui,sans-serif}
 body .home-topbar,body .ce-topbar,body .publish-topbar{overflow:visible!important}
