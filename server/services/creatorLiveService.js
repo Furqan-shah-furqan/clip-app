@@ -79,9 +79,9 @@ async function checkLiveChannel(channel) {
     if (!/^[\w-]{11}$/.test(info.id || "")) throw new Error("Invalid live video ID.");
     await handleLiveVideo(channel, { id: info.id, snippet: { title: info.title, liveBroadcastContent: info.is_live ? "live" : "upcoming" } });
   } catch (error) {
-    console.warn(`[CreatorMonitor] Live check failed for ${channel.id}:`, error.code || "LIVE_CHECK_FAILED");
+    console.warn(`[CreatorMonitor] Live check failed for ${channel.id}:`, error.code || "LIVE_CHECK_FAILED", error.liveLookupError ? error.diagnostic : "");
     await prisma.creatorChannel.update({ where: { id: channel.id }, data: {
-      liveStatus: "ERROR", lastLiveCheckAt: new Date(), liveError: error.liveLookupError ? error.message : "Live monitoring could not check or queue this stream. ClipFlow will retry automatically.",
+      liveStatus: "ERROR", lastLiveCheckAt: new Date(), liveError: error.liveLookupError ? `${error.message} ${error.diagnostic}` : "Live monitoring could not check or queue this stream. ClipFlow will retry automatically.",
     } });
   }
 }

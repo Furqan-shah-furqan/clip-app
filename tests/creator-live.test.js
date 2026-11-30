@@ -158,4 +158,9 @@ test('live lookup errors identify the failure without exposing provider output',
     assert.equal(error.code, code); assert.equal(error.liveLookupError, true);
     assert.ok(!error.message.includes('private'));
   }
+  const diagnostic = lookupError(new Error('ERROR: server at 192.0.2.4 rejected https://private.example/token password=example-value a'.repeat(2) + '1234567890abcdefghijklmnopqrstuv'));
+  assert.ok(!diagnostic.diagnostic.includes('192.0.2.4'));
+  assert.ok(!diagnostic.diagnostic.includes('private.example'));
+  assert.ok(!diagnostic.diagnostic.includes('example-value'));
+  assert.ok(!diagnostic.diagnostic.includes('1234567890abcdefghijklmnopqrstuv'));
 });

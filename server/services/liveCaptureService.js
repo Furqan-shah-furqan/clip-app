@@ -16,7 +16,12 @@ function lookupError(error) {
   } else if (/403|429|proof of origin|PO Token/i.test(text)) {
     code = "LIVE_ACCESS_BLOCKED"; message = "YouTube blocked live access from this server. Check the downloader and server cookies.";
   }
-  return Object.assign(new Error(`${message} (${code})`), { code, liveLookupError: true });
+  const decisiveLine = text.split(/\r?\n/).filter(line => /ERROR:|Error:/.test(line)).at(-1) || text.split(/\r?\n/).at(-1) || "No error detail";
+  const diagnostic = decisiveLine.replace(/https?:\/\/\S+/g, "[URL]")
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[IP]")
+    .replace(/(?:cookie|token|password|authorization)\s*[:=]\s*[^\s,;]+/gi, "[credential]")
+    .replace(/[A-Za-z0-9_=-]{24,}/g, "[redacted]").slice(0, 240);
+  return Object.assign(new Error(`${message} (${code})`), { code, liveLookupError: true, diagnostic });
 }
 
 async function liveInfo(url) {
