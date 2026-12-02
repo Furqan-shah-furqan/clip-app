@@ -2,18 +2,29 @@
 ::view-transition-old(root),
 ::view-transition-new(root) { animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
 
-:root body[data-cf-theme] .ui-theme-toggle,
+.ui-control-row {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+.ui-control-row .cf-navigation { margin: 0; }
+:root body[data-cf-theme] :is(.ui-theme-toggle, .cf-navigation .cf-icon-control),
 :root body[data-cf-theme] #workspaceSidebar .ui-theme-toggle {
   display: inline-grid !important;
   place-items: center;
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  padding: 0;
+  box-sizing: border-box;
+  flex: 0 0 40px !important;
+  width: 40px !important;
+  min-width: 40px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 !important;
+  border: 0 !important;
   border-radius: 50% !important;
-  background: var(--cf-raised);
-  color: var(--cf-ink);
+  background: var(--cf-raised) !important;
+  color: var(--cf-ink) !important;
 }
 
 .ui-theme-icons {
@@ -56,9 +67,10 @@
   position: absolute;
   display: block;
   border-radius: 50%;
-  background: currentColor;
+  background: #fff;
   pointer-events: none;
 }
+body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
 
 :root body.home-page #viewGenerate #heroInputCard { gap: 10px; }
 @media (min-width: 900px) {
@@ -179,4 +191,138 @@
 @keyframes generation-shimmer {
   from { background-position: 100% 0; }
   to { background-position: 0 0; }
+}
+
+/* Sweep and label motion inspired by Uiverse btn-17 by doniaskima. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .ui-hover-sweep {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .ui-hover-sweep::before,
+  .ui-hover-sweep::after {
+    content: '';
+    position: absolute;
+    left: -12%;
+    width: 62%;
+    height: 103%;
+    background: currentColor;
+    opacity: .13;
+    transform: skewX(30deg) translateY(-105%);
+    transition: transform 200ms ease;
+  }
+  .ui-hover-sweep::after { left: 50%; transform: skewX(30deg) translateY(105%); }
+  :hover > .ui-hover-sweep.is-ready::before,
+  :hover > .ui-hover-sweep.is-ready::after { transform: skewX(30deg) translateY(0); }
+  .ui-hover-label { display: inline-block; }
+}
+
+/* Rotating field highlight inspired by Uiverse curvy-earwig-22 by Lakshay-art. */
+@property --ui-field-angle {
+  syntax: '<angle>';
+  initial-value: 70deg;
+  inherits: false;
+}
+:root body[data-cf-theme] :is(
+  input:not([hidden]):is(:not([type]), [type="text"], [type="search"], [type="url"], [type="email"], [type="password"], [type="number"], [type="tel"], [type="date"], [type="datetime-local"], [type="time"]),
+  textarea, .cf-search-main > .cf-search-input, #capShadowOffsetX, #capShadowOffsetY
+) {
+  --field-edge: color-mix(in srgb, #f7a324 25%, var(--ui-control-bg));
+  box-sizing: border-box;
+  width: min(450px, 100%) !important;
+  min-width: 0 !important;
+  height: 56px !important;
+  min-height: 56px !important;
+  border: 1px solid transparent !important;
+  border-radius: 25px !important;
+  box-shadow: none !important;
+  background:
+    linear-gradient(var(--ui-control-bg), var(--ui-control-bg)) padding-box,
+    conic-gradient(from var(--ui-field-angle), var(--field-edge), #ffce45 9%, #fa8c1a 15%, var(--field-edge) 27% 49%, #ffe06a 59%, #f79b26 66%, var(--field-edge) 78%) border-box !important;
+  transition: --ui-field-angle 550ms var(--ui-ease);
+}
+:root body[data-cf-theme] :is(input, textarea):focus { --ui-field-angle: 430deg; }
+@media (hover: hover) and (pointer: fine) {
+  :root body[data-cf-theme] :is(input, textarea):hover:not(:focus) { --ui-field-angle: 250deg; }
+}
+:root body.home-page[data-cf-theme] .clip-card-wrap .cf-search-main {
+  width: min(450px, 100%);
+  height: 56px !important;
+  min-height: 56px !important;
+}
+:root body.home-page[data-cf-theme] .clip-card-wrap .cf-search-main > .cf-search-input {
+  height: 56px !important;
+  min-height: 56px !important;
+}
+:root body[data-cf-theme] .cf-search-main:focus-within { outline: none; }
+
+/* Shared iPhone-style chassis. Its inner surface stays 9:16 for crop alignment. */
+:root {
+  --ui-phone-width: min(290px, 43dvh, calc(100vw - 48px));
+  --ui-phone-height: calc((var(--ui-phone-width) - 10px) * 16 / 9 + 10px);
+}
+@media (max-width: 1100px) {
+  :root { --ui-phone-width: min(220px, 43dvh, calc(100vw - 48px)); }
+}
+:root body.caption-editor-page .ce-preview-panel { min-width: 0; }
+:root body.caption-editor-page .ce-preview-panel .ui-phone-frame,
+:root body #clipEditorDialog .ui-phone-frame {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--ui-phone-width) !important;
+  height: var(--ui-phone-height) !important;
+  max-width: none !important;
+  max-height: none !important;
+  flex: none;
+  padding: 0 !important;
+  border: 5px solid #26242a !important;
+  border-radius: 32px !important;
+  background: #141318 !important;
+  box-shadow: 0 0 0 1px #5a555c, 0 6px 18px #16111933 !important;
+  overflow: hidden;
+  isolation: isolate;
+}
+.ui-phone-frame::before,
+.ui-phone-frame::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  z-index: 41;
+  left: 50%;
+  translate: -50% 0;
+  border-radius: 20px;
+}
+.ui-phone-frame::before { top: 5px; width: 27%; height: 14px; background: #0a090b; }
+.ui-phone-frame::after { bottom: 5px; width: 29%; height: 3px; background: #fff9; }
+:root body #clipEditorDialog .ui-phone-frame :is(canvas, .editor-youtube-composition) {
+  border-radius: 0 !important;
+}
+:root body #clipEditorDialog .clip-editor-layout {
+  --editor-preview-height: var(--ui-phone-height);
+  grid-template-columns: var(--ui-phone-width) minmax(0, calc(var(--ui-phone-height) * 16 / 9)) !important;
+  align-items: center !important;
+  overflow: auto;
+  padding: 8px;
+}
+:root body #clipEditorDialog .clip-editor-left-rail { overflow: visible; }
+:root body #clipEditorDialog .clip-editor-source-column { align-items: center; }
+:root body #clipEditorDialog #editorSourceSlot {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9;
+}
+@media (min-width: 761px) {
+  :root body.caption-editor-page .ce-layout {
+    grid-template-columns: minmax(0, 1fr) calc(var(--ui-phone-width) + 8px) !important;
+  }
+}
+@media (max-width: 760px) {
+  :root body.caption-editor-page .ce-preview-panel { height: calc(var(--ui-phone-height) + 16px) !important; }
+  :root body #clipEditorDialog .clip-editor-layout { grid-template-columns: minmax(0, 1fr) !important; }
+  :root body #clipEditorDialog .clip-editor-source-column { height: auto; }
+  :root body #clipEditorDialog .clip-editor-left-rail { align-items: center; }
 }
