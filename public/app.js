@@ -4195,22 +4195,6 @@ async function consumeCompletedClips(rawClips = []) {
   }
 }
 
-async function handleUploadForSmartClips(input, suggestions) {
-  const file = input.files?.[0];
-  if (!file) return;
-  // This legacy recovery path used to queue generation immediately, skipping
-  // the framing editor. Keep it as an upload-only path so the main Generate
-  // button opens the editor after the normal upload has finished.
-  if (!videoInput) {
-    alert("The video upload control is unavailable. Refresh the page and try again.");
-    return;
-  }
-  const transfer = new DataTransfer();
-  transfer.items.add(file);
-  videoInput.files = transfer.files;
-  videoInput.dispatchEvent(new Event("change", { bubbles: true }));
-}
-
 function formatSmartReason(suggestion = {}) {
   const parts = [];
   if (suggestion.reason) parts.push(suggestion.reason);
@@ -4251,7 +4235,7 @@ function showUploadRequiredForSmartClips(data) {
 
   const suggestions = Array.isArray(data?.suggestions) ? data.suggestions : [];
 
-  if (suggestions.length && generatedClipsGrid) {
+  if (generatedClipsGrid) {
     generatedClipsGrid.innerHTML = `
       <div style="
         padding: 24px;
@@ -4262,13 +4246,12 @@ function showUploadRequiredForSmartClips(data) {
         grid-column: 1 / -1;
       ">
         <p style="color:#facc15;font-weight:700;margin:0 0 8px;font-size:16px;">
-          Found ${suggestions.length} viral moments from transcript
+          ${suggestions.length ? `${suggestions.length} suggested clip ${suggestions.length === 1 ? "window" : "windows"}` : "Source video required"}
         </p>
         <p style="color:#ccc;margin:0 0 16px;font-size:14px;line-height:1.5;">
           ${escapeHtml(cleanMessage)}
         </p>
-        <label style="
-          display:inline-block;
+        <button id="uploadSourceVideoBtn" type="button" style="
           padding:12px 24px;
           background:#fff;
           color:#000;
@@ -4278,9 +4261,7 @@ function showUploadRequiredForSmartClips(data) {
           font-size:14px;
         ">
           Upload Source Video
-          <input type="file" accept=".mp4,.mov,.mkv,.webm" style="display:none"
-            onchange="handleUploadForSmartClips(this, ${JSON.stringify(suggestions).replace(/"/g, "&quot;")})">
-        </label>
+        </button>
       </div>
       <div style="grid-column: 1 / -1; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));">
       ${suggestions
@@ -4307,6 +4288,7 @@ function showUploadRequiredForSmartClips(data) {
         .join("")}
       </div>
     `;
+    document.getElementById("uploadSourceVideoBtn").addEventListener("click", () => videoInput?.click());
   }
 }
 

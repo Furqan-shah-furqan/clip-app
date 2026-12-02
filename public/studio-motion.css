@@ -331,3 +331,42 @@ body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
   :root body #clipEditorDialog .clip-editor-source-column { height: auto; }
   :root body #clipEditorDialog .clip-editor-left-rail { align-items: center; }
 }
+
+/* Center button contents without overriding controls with their own layout. */
+:where(body[data-cf-theme]) button { display: inline-flex; vertical-align: middle; }
+:root body[data-cf-theme] :is(button, .cf-icon-control, .cf-settings-links a) {
+  justify-content: center;
+  place-items: center;
+  text-align: center;
+}
+:root body[data-cf-theme] :is(button, .cf-icon-control) > svg {
+  display: block;
+  flex: none;
+}
+:root body[data-cf-theme] :is(.cf-search-main > .cf-search-input, .presets-search-input) {
+  padding-block: 0 !important;
+  line-height: normal;
+}
+
+/* Anchor sidebar flyouts to the full control row so neither menu clips on the left. */
+#workspaceSidebar .home-topbar-right { margin-inline: 0; }
+#workspaceSidebar .ui-control-row { position: relative; z-index: 2100; }
+#workspaceSidebar .ui-control-row .cf-navigation { position: static; }
+#workspaceSidebar .ui-control-row .cf-settings-links {
+  inset: auto auto calc(100% + 8px) 0;
+  box-sizing: border-box;
+  width: min(220px, calc(100vw - 64px));
+  max-height: min(240px, calc(100dvh - 90px));
+  overflow: auto;
+  background: var(--cf-raised);
+}
+:root body[data-cf-theme] .cf-settings-links a {
+  display: flex;
+}
+@media (hover: hover) and (pointer: fine) {
+  :root body[data-cf-theme] .cf-navigation :is(.cf-icon-control, .cf-settings-links a):hover {
+    background: color-mix(in srgb, var(--ui-accent), white 50%) !important;
+    color: var(--ui-accent-ink) !important;
+  }
+  .cf-navigation :hover > .ui-hover-sweep { visibility: hidden; }
+}
