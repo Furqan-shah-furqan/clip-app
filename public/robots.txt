@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /data-deletion.html
+Disallow: /api/
+Disallow: /uploads/
+Disallow: /exports/
+Disallow: /captions/
