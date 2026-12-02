@@ -149,8 +149,8 @@ let realtimeWordStreamSeen = false;
 let realtimeShouldPersistSegments = false;
 
 // DOM refs
-let themeSwitchBtn, themeToggle, modePill, backBtn, goBackBtn, saveAndBackBtn, publishNavBtn;
-let noClipState, editorShell, clipTitleDisplay;
+let themeSwitchBtn, themeToggle, modePill, backBtn, saveAndBackBtn, publishNavBtn;
+let clipTitleDisplay;
 let captionVideo, captionVideoWrap, captionOverlay, captionOverlayText, captionDragHandle;
 let captionSubjectCanvas, subjectSegmentationInstance = null;
 let videoPlayOverlayBtn, videoControlsBar, barPlayBtn, videoScrubberTrack, videoScrubberProgress, videoTimeDisplay;
@@ -187,11 +187,8 @@ function cacheDom() {
   themeToggle = document.getElementById("themeToggle");
   modePill = document.getElementById("modePill");
   backBtn = document.getElementById("backBtn");
-  goBackBtn = document.getElementById("goBackBtn");
   saveAndBackBtn = document.getElementById("saveAndBackBtn");
   publishNavBtn = document.getElementById("publishNavBtn");
-  noClipState = document.getElementById("noClipState");
-  editorShell = document.getElementById("editorShell");
   clipTitleDisplay = document.getElementById("clipTitleDisplay");
   captionVideo = document.getElementById("captionVideo");
   captionVideoWrap = document.getElementById("captionVideoWrap");
@@ -1311,6 +1308,10 @@ function loadSession() {
   return session;
 }
 function persistCaptions() {
+  if (!editorState.clip) {
+    localStorage.setItem(STYLE_KEY, JSON.stringify(editorState.style));
+    return;
+  }
   const existing = loadSession() || {};
   const payload = {
     ...existing,
@@ -4025,17 +4026,7 @@ function goBack() {
     console.warn("Could not stop caption sync:", e);
   }
 
-  // If user has history from the app, prefer history.back()
-  if (
-    window.history.length > 1 &&
-    document.referrer &&
-    document.referrer.includes(window.location.host)
-  ) {
-    window.history.back();
-    return;
-  }
-
-  window.location.href = "index.html";
+  window.location.assign("/");
 }
 window.goBack = goBack;
 
@@ -4079,7 +4070,6 @@ function bindControls() {
   ensurePublishNavButton();
 
   backBtn?.addEventListener("click", goBack);
-  goBackBtn?.addEventListener("click", goBack);
 
   saveAndBackBtn?.addEventListener("click", () => {
     try {
@@ -4541,21 +4531,27 @@ async function init() {
     }
   }
 
-  if (!session?.clip) {
-    if (editorShell) editorShell.style.display = "none";
-    if (noClipState) noClipState.style.display = "flex";
-    return;
-  }
-
-  editorState.clip = session.clip;
-  editorState.clipIndex = Number(session.index) || 0;
-
   const savedStyle = localStorage.getItem(STYLE_KEY);
   if (savedStyle) {
     try {
       Object.assign(editorState.style, JSON.parse(savedStyle));
     } catch { }
   }
+
+  if (!session?.clip) {
+    for (const id of ["syncAudioCaptionsBtn", "exportCaptionedVideoBtn", "videoPlayOverlayBtn", "barPlayBtn", "videoScrubberTrack"]) {
+      const control = document.getElementById(id);
+      if (control) control.disabled = true;
+    }
+    editorState.style = normalizeStyle(editorState.style);
+    populateStyleControls();
+    applyStyleToOverlay();
+    renderPresetsUI();
+    return;
+  }
+
+  editorState.clip = session.clip;
+  editorState.clipIndex = Number(session.index) || 0;
 
   if (session.captionStyle) {
     Object.assign(editorState.style, session.captionStyle);
@@ -4571,9 +4567,6 @@ async function init() {
       session.clip.originalName ||
       `Clip #${editorState.clipIndex + 1}`;
   }
-
-  if (editorShell) editorShell.style.display = "grid";
-  if (noClipState) noClipState.style.display = "none";
 
   populateStyleControls();
   applyStyleToOverlay();

@@ -19,8 +19,8 @@
 <link rel="stylesheet" href="/caption-controls.css?v=3">
 <script src="/workspace-sidebar.js?v=design-2" defer></script>
 <script src="/ui-kit.js?v=design-2" defer></script>
-<link rel="stylesheet" href="/studio-motion.css?v=2">
-<script src="/studio-motion.js?v=2" defer></script>
+<link rel="stylesheet" href="/studio-motion.css?v=3">
+<script src="/studio-motion.js?v=3" defer></script>
 </head>
   <body class="caption-editor-page theme-dark">
     <!-- Ambient glowing lights matching home page -->
@@ -29,7 +29,7 @@
       <!-- ─── TOPBAR (Tab bar removed completely) ────────────────── -->
       <header class="ce-topbar">
         <div class="ce-topbar-left">
-          <button class="ce-back-btn" id="backBtn" type="button" title="Back to Studio" onclick="if(typeof goBack==='function'){goBack();}else{window.location.href='index.html';}">
+          <button class="ce-back-btn" id="backBtn" type="button" title="Back to Studio">
             <span class="ce-back-arrow">←</span>
             <span>Back</span>
           </button>
@@ -88,7 +88,7 @@
             <span>Publish</span>
           </button>
 
-          <button class="ce-btn ce-btn--primary" id="saveAndBackBtn" type="button" onclick="if(typeof goBack==='function'){goBack();}else{window.location.href='index.html';}">
+          <button class="ce-btn ce-btn--primary" id="saveAndBackBtn" type="button">
             Save &amp; Return
           </button>
         </div>
@@ -96,22 +96,6 @@
 
       <!-- ─── EDITOR SHELL ────────────────────────────────────── -->
       <main class="ce-shell">
-        <!-- NO CLIP STATE -->
-        <div id="noClipState" class="ce-empty-state" style="display: none">
-          <div class="ce-empty-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M15 10l4.553-2.069A1 1 0 0121 8.87v6.26a1 1 0 01-1.447.9L15 14M3 8a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z" />
-            </svg>
-          </div>
-          <h2 class="ce-empty-title">No clip selected</h2>
-          <p class="ce-empty-sub">
-            Go back to the studio and open a generated clip in the caption editor.
-          </p>
-          <button class="ce-btn ce-btn--primary" id="goBackBtn" type="button" onclick="window.location.href='index.html';">
-            Go to Studio
-          </button>
-        </div>
-
         <!-- MAIN LAYOUT: 80% Left Controls Workspace / 20% Right Mobile Frame -->
         <div class="ce-layout" id="editorShell">
           <!-- LEFT CONTAINER: 80% CONTROLS WORKSPACE (2x2 Grid) -->
@@ -618,11 +602,8 @@
           <!-- RIGHT CONTAINER: 20% MOBILE PREVIEW FRAME -->
           <aside class="ce-preview-panel" id="previewPanel">
             <div class="ce-phone-stage">
-              <div class="ce-phone-frame">
+              <div class="ce-phone-frame ui-phone-frame">
                 <div class="ce-phone-bezel">
-                  <div class="ce-phone-notch">
-                    <div class="ce-phone-island"></div>
-                  </div>
                   <div class="ce-phone-screen" style="position: relative; overflow: hidden;">
                     <div class="caption-video-wrap" id="captionVideoWrap" style="position: relative; overflow: hidden;">
                       <!-- ✦ 4K Quality Toggle -->
@@ -692,12 +673,7 @@
                       </div>
                     </div>
                   </div>
-                  <div class="ce-phone-home-bar"></div>
                 </div>
-                <!-- Phone buttons -->
-                <div class="ce-phone-btn ce-phone-btn--vol-up"></div>
-                <div class="ce-phone-btn ce-phone-btn--vol-down"></div>
-                <div class="ce-phone-btn ce-phone-btn--power"></div>
               </div>
             </div>
           </aside>
@@ -755,7 +731,7 @@
     <script src="captionPresets.js?v=layered-1"></script>
     <script src="subjectSegmentation.js?v=3.0.0"></script>
     <script src="captionClient.js?v=timeline-1"></script>
-    <script src="captions.js?v=caption-parity-2"></script>
+    <script src="captions.js?v=caption-parity-3"></script>
     <script src="dropdowns.js?v=design-2"></script>
   </body>
 </html>

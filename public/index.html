@@ -11,8 +11,8 @@
     <link rel="stylesheet" href="/clipflow-input.css?v=20261125" />
   <link rel="stylesheet" href="/customer.css"><script src="/customer.js" defer></script><link rel="stylesheet" href="/navigation.css"><script src="/navigation.js?v=theme-1" defer></script><link rel="stylesheet" href="/workspace-sidebar.css?v=design-2"><script src="/workspace-sidebar.js?v=design-2" defer></script><link rel="stylesheet" href="clip-input-card.css?v=card-3"><link rel="stylesheet" href="/theme-system.css?v=warm-1"><script src="/theme-system.js?v=motion-1" defer></script><link rel="stylesheet" href="/ui-kit.css?v=profile-connections-1">
 <script src="/ui-kit.js?v=design-2" defer></script>
-<link rel="stylesheet" href="/studio-motion.css?v=2">
-<script src="/studio-motion.js?v=2" defer></script>
+<link rel="stylesheet" href="/studio-motion.css?v=3">
+<script src="/studio-motion.js?v=3" defer></script>
 </head>
   <body class="home-page theme-dark">
     <!-- Ambient glowing lights matching captions page -->
@@ -608,14 +608,13 @@
         <div class="clip-editor-layout">
           <aside class="clip-editor-left-rail">
             <section class="clip-editor-preview-column" aria-label="Mobile clip preview">
-              <div class="phone-preview-frame">
+              <div class="phone-preview-frame ui-phone-frame">
                 <canvas id="editorPreviewCanvas" width="360" height="640" aria-label="Preview of the vertical clip"></canvas>
                 <div class="editor-youtube-composition" id="editorYoutubeComposition" hidden>
                   <div class="editor-youtube-main yt-crop-window" id="editorYoutubeMain"></div>
                   <div class="editor-youtube-inset yt-crop-window" id="editorYoutubeInset"></div><div class="editor-youtube-inset yt-crop-window" id="editorYoutubeInset2"></div>
                 </div>
                 <div id="phoneFacecamDragLayer"><div data-facecam-move="inset" hidden></div><div data-facecam-move="inset2" hidden></div></div>
-                <span class="phone-preview-live" aria-hidden="true"></span>
               </div>
             </section>
             <section class="clip-editor-frames" aria-label="Generated clip frames">
