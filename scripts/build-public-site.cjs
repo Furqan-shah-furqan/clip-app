@@ -8,7 +8,12 @@ const source = path.join(root, 'public');
 const output = path.join(root, 'static-public');
 const app = 'https://clip-clipflow-studio.onrender.com';
 const pages = ['welcome', 'privacy', 'terms', 'support', 'data-deletion'];
-const assets = ['customer.css', 'public-site.css', 'public-site.js', 'navigation.css', 'navigation.js', 'fonts/Inter.ttf'];
+const assets = [
+  'account-pages.css', 'clipflow-logo.jpg', 'customer.css', 'dropdowns.css', 'dropdowns.js',
+  'fonts/Inter.ttf', 'navigation.css', 'navigation.js', 'public-site.css', 'public-site.js',
+  'studio-motion.css', 'studio-motion.js', 'theme-system.css', 'theme-system.js',
+  'ui-kit.css', 'ui-kit.js', 'workspace-sidebar.css', 'workspace-sidebar.js',
+];
 
 fs.rmSync(output, {recursive: true, force: true});
 fs.mkdirSync(output, {recursive: true});
@@ -44,6 +49,7 @@ for (const name of [...pages, 'index']) {
 const navigation = fs.readFileSync(path.join(output, 'navigation.js'), 'utf8');
 assert.match(navigation, /https:\/\/clip-clipflow-studio.onrender.com\/settings.html/);
 assert.match(navigation, /https:\/\/clip-clipflow-studio.onrender.com\/profile.html/);
+assert.match(fs.readFileSync(path.join(output, 'ui-kit.js'), 'utf8'), /https:\/\/clip-clipflow-studio.onrender.com\/account.html/);
 assert.match(fs.readFileSync(path.join(output, 'index.html'), 'utf8'), /22gwkSl9mUbFhQ5ZBCt5yf0LDtIGV4VV36oyRPhuBjs/);
 assert.ok(!fs.existsSync(path.join(output, 'account.html')));
 console.log('Public site built and checked: static-public (6 pages, shared theme, font, public robots.txt).');

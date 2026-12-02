@@ -662,7 +662,7 @@ app.use("/webhooks/youtube", express.raw({type: ["application/atom+xml", "applic
 app.get("/webhooks/youtube/:channelId", creatorMonitor.verifyWebhook);
 app.post("/webhooks/youtube/:channelId", creatorMonitor.receiveWebhook);
 // Public information stays available without an account or session/database lookup.
-app.get(["/welcome.html","/privacy.html","/terms.html","/support.html","/data-deletion.html"], (req,res)=>{
+app.get(["/welcome.html","/privacy.html","/terms.html","/support.html","/data-deletion.html","/robots.txt"], (req,res)=>{
   res.sendFile(path.join(rootDir,"public",path.basename(req.path)));
 });
 app.use(customerAuth.loadSession);

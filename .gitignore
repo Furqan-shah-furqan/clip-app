@@ -25,4 +25,5 @@ cookies.txt
 *cookies.txt
 /etc/secrets/
 scratch/
+static-public/
 
