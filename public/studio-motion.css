@@ -262,11 +262,11 @@ body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
 
 /* Shared iPhone-style chassis. Its inner surface stays 9:16 for crop alignment. */
 :root {
-  --ui-phone-width: min(290px, 43dvh, calc(100vw - 48px));
+  --ui-phone-width: min(290px, 40dvh, calc(100vw - 48px));
   --ui-phone-height: calc((var(--ui-phone-width) - 10px) * 16 / 9 + 10px);
 }
 @media (max-width: 1100px) {
-  :root { --ui-phone-width: min(220px, 43dvh, calc(100vw - 48px)); }
+  :root { --ui-phone-width: min(220px, 40dvh, calc(100vw - 48px)); }
 }
 :root body.caption-editor-page .ce-preview-panel { min-width: 0; }
 :root body.caption-editor-page .ce-preview-panel .ui-phone-frame,
@@ -304,11 +304,16 @@ body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
 :root body #clipEditorDialog .clip-editor-layout {
   --editor-preview-height: var(--ui-phone-height);
   grid-template-columns: var(--ui-phone-width) minmax(0, calc(var(--ui-phone-height) * 16 / 9)) !important;
-  align-items: center !important;
+  align-items: start !important;
+  align-content: start;
   overflow: auto;
   padding: 8px;
 }
 :root body #clipEditorDialog .clip-editor-left-rail { overflow: visible; }
+:root body #clipEditorDialog .clip-editor-preview-column {
+  flex: none;
+  height: var(--ui-phone-height);
+}
 :root body #clipEditorDialog .clip-editor-source-column { align-items: center; }
 :root body #clipEditorDialog #editorSourceSlot {
   width: 100% !important;
