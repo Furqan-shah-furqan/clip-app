@@ -1,7 +1,7 @@
 (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const hover = matchMedia('(hover: hover) and (pointer: fine)');
-  const actions = 'button:not(.workspace-sidebar-scrim), summary, [role="button"], a:is(.primary,.public-primary,.public-secondary,.connection-button,.cf-back-control,.creator-home-link,.workspace-sidebar-link,.source-preview-label,.cf-icon-control,.customer-primary)';
+  const actions = 'button:not(.workspace-sidebar-scrim), summary, [role="button"], a:is(.primary,.public-primary,.public-secondary,.connection-button,.cf-back-control,.creator-home-link,.workspace-sidebar-link,.source-preview-label,.cf-icon-control,.customer-primary), .cf-settings-links a';
   const ripples = new WeakMap();
   const findAction = event => event.composedPath().find(node => node instanceof HTMLElement && node.matches(actions));
   const enabled = action => action && !action.matches(':disabled,[aria-disabled="true"]');
