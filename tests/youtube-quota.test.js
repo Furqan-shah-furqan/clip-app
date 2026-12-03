@@ -92,7 +92,9 @@ test('unavailable trim provider falls back to one downloaded source without chan
 });
 
 test('creator generation caps long uploads at three clips and can use duration without a transcript', async () => {
-  for (const missingTranscript of [false, true]) {
+  for (const mode of ["transcript", "no-transcript", "blocked-source"]) {
+    const missingTranscript = mode !== "transcript";
+    let renderAttempts = 0;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'creator-generation-'));
     const workspace = { sourceDir: path.join(dir, 'source'), clipsDir: path.join(dir, 'clips'), tempDir: path.join(dir, 'tmp') };
     const realRequire = createRequire(path.join(root, 'server/services/smartGenerationService.js'));
@@ -107,6 +109,10 @@ test('creator generation caps long uploads at three clips and can use duration w
         if (name === './youtubeClipSession') return { createYouTubeClipSession: () => ({
           dispose() {},
           generate: async options => {
+            renderAttempts++;
+            if (mode === "blocked-source") {
+              throw Object.assign(new Error("Source unavailable"), { code: "YOUTUBE_SOURCE_EXHAUSTED" });
+            }
             const fileName = `clip-${options.startTime.replace(/:/g, '-')}.mp4`;
             const outputPath = path.join(workspace.clipsDir, fileName);
             fs.writeFileSync(outputPath, 'fixture');
@@ -127,6 +133,12 @@ test('creator generation caps long uploads at three clips and can use duration w
         sourceType: 'youtube', sourceUrl, maxClips: 3, videoDurationSec: 3600,
         metadata: { creatorVideoId: 'upload', duration: 3600 },
       } });
+      if (mode === "blocked-source") {
+        assert.equal(result.needsUpload, true);
+        assert.equal(renderAttempts, 1);
+        assert.equal(result.suggestions.length, 3);
+        continue;
+      }
       assert.equal(result.success, true);
       assert.equal(result.clips.length, 3);
       if (missingTranscript) {
@@ -145,7 +157,7 @@ test('failed fallback is not retried for every moment and partial source is clea
     generate:async()=>{attempts++;throw limit();},
     download:async()=>{downloads++;throw new Error('alternate unavailable');}, cleanup:()=>cleaned++,
   });
-  for(let i=0;i<4;i++) await assert.rejects(session.generate({}),/alternate unavailable/);
+  for(let i=0;i<4;i++) await assert.rejects(session.generate({}),(error) => error.code === "YOUTUBE_SOURCE_EXHAUSTED" && error.cause.message === "alternate unavailable");
   session.dispose();
   assert.equal(attempts,1); assert.equal(downloads,1); assert.equal(cleaned,1);
 });

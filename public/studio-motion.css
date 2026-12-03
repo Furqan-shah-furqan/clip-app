@@ -463,3 +463,9 @@ body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
     color: var(--ui-accent-ink);
   }
 }
+
+@media (min-width: 1024px) {
+  body.home-page #expectedOutputClipsGrid {
+    grid-template-columns: repeat(8, minmax(0, 1fr)) !important;
+  }
+}
