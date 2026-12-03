@@ -799,6 +799,7 @@ async function downloadYouTubeSource(input) {
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   const rapidApiKey = (process.env.RAPIDAPI_KEY || "").trim();
 
+  let durationLimitError;
   console.log(`[YouTube-Downloader] Starting source download for Video ID: ${videoId}`);
 
   // ── Tier 1: RapidAPI Cloud Downloader ──────────────────────────────────────
@@ -819,6 +820,7 @@ async function downloadYouTubeSource(input) {
       console.log('[RapidAPI][YouTubeInfo] Source downloaded and audio/video verified.');
       return targetPath;
     } catch (err) {
+      if (err.code === "YOUTUBE_INFO_DURATION_LIMIT") durationLimitError = err;
       console.warn(`[RapidAPI][YouTubeInfo] Failed (${err.message}); trying existing providers.`);
       cleanupFile(targetPath);
     }
@@ -867,7 +869,11 @@ async function downloadYouTubeSource(input) {
 
   // ── Tier 2: Local yt-dlp Fallback Engine ────────────────────────────────────
   console.log(`[YouTube-Downloader] Executing local yt-dlp download fallback for: ${targetUrl}`);
-  return await downloadViaYtDlp({ targetUrl, videoId, targetPath });
+  try {
+    return await downloadViaYtDlp({ targetUrl, videoId, targetPath });
+  } catch (error) {
+    throw durationLimitError || error;
+  }
 }
 
 module.exports = {

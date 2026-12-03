@@ -2629,6 +2629,10 @@ videoInput?.addEventListener("change", (event) => uploadStudioSource(event.targe
 
 async function uploadStudioSource(file, recoverySegments = []) {
   if (!file) return;
+  if (file.size > 100 * 1024 * 1024) {
+    alert("The upload limit is 100 MB. Choose a smaller video or export a shorter excerpt.");
+    return;
+  }
   if (ytUrlInput) ytUrlInput.value = "";
   if (clearUrlBtn) clearUrlBtn.style.display = "none";
 
@@ -4165,7 +4169,9 @@ function showUploadRequiredForSmartClips(data) {
         </p>
         <p style="color:#ccc;margin:0 0 16px;font-size:14px;line-height:1.5;">
           ${escapeHtml(cleanMessage)}
+          Upload the original video (up to 100 MB) to keep the suggested timestamps, or upload a shorter excerpt to find clips within that file.
         </p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
         <button id="uploadSourceVideoBtn" type="button" style="
           padding:12px 24px;
           background:#fff;
@@ -4175,8 +4181,21 @@ function showUploadRequiredForSmartClips(data) {
           font-weight:700;
           font-size:14px;
         ">
-          Upload Source Video
+          Upload Original Video
         </button>
+        <button id="uploadSourceExcerptBtn" type="button" style="
+          padding:12px 24px;
+          background:transparent;
+          color:#fff;
+          border:1px solid #888;
+          border-radius:8px;
+          cursor:pointer;
+          font-weight:700;
+          font-size:14px;
+        ">
+          Upload a Shorter Excerpt
+        </button>
+        </div>
       </div>
       <div style="grid-column: 1 / -1; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));">
       ${suggestions
@@ -4209,6 +4228,11 @@ function showUploadRequiredForSmartClips(data) {
     generatedClipsGrid.append(recoveryInput);
     recoveryInput.addEventListener("change", () => uploadStudioSource(recoveryInput.files?.[0], suggestions));
     document.getElementById("uploadSourceVideoBtn").addEventListener("click", () => recoveryInput.click());
+    document.getElementById("uploadSourceExcerptBtn").addEventListener("click", () => {
+      if (!videoInput) return;
+      videoInput.value = "";
+      videoInput.click();
+    });
   }
 }
 

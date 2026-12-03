@@ -11,6 +11,7 @@ test('accepted job polls to completion; credentials only go to RapidAPI', async(
   assert.equal(url,ready.download_url); assert.equal(calls.length,3);
   assert.equal(calls[0].options.params.format,'720');
   assert.equal(calls[0].options.params.no_merge,'false');
+  assert.equal(calls[0].options.params.allow_extended_duration,'false');
   assert.equal(calls[0].options.params.add_info,'1');
   assert.equal(calls[0].options.headers['x-rapidapi-key'],'test-key');
   assert.ok(calls.slice(1).every(c=>!c.options.headers && c.options.maxRedirects===0));
@@ -35,6 +36,16 @@ test('HTTP 429 is not retried and errors never include the key',async()=>{
     get:async()=>{calls++;throw Object.assign(Error('private-key'),{response:{status:429}});},
   }), e=>/429/.test(e.message)&&!e.message.includes('private-key'));
   assert.equal(calls,1);
+});
+test('extended duration rejection carries a specific error code', async () => {
+  await assert.rejects(fetchFromYouTubeInfo('CUXbgqvVOrU', 'test-key', {
+    get: async () => {
+      throw Object.assign(new Error('Bad request'), {response: {
+        status: 400,
+        data: {message: 'This video exceeds the standard duration limit for this format. Extended duration permission required.'},
+      }});
+    },
+  }), {code: 'YOUTUBE_INFO_DURATION_LIMIT'});
 });
 test('untrusted progress URLs are rejected before they are requested',async()=>{
   let calls=0;

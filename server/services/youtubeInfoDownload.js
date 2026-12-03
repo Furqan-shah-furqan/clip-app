@@ -17,6 +17,15 @@ function responseDetail(data, key) {
     .map(name => `${name}=${clean(data[name])}`).join('; ').slice(0, 700) || 'no status fields';
 }
 
+function providerError(message, data, key) {
+  const detail = responseDetail(data, key);
+  const error = new Error(`${message}: ${detail}`);
+  if (/exceeds the standard duration limit for this format|extended duration permission required/i.test(detail)) {
+    error.code = 'YOUTUBE_INFO_DURATION_LIMIT';
+  }
+  return error;
+}
+
 function providerUrl(value) {
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password ||
@@ -41,7 +50,7 @@ async function fetchFromYouTubeInfo(videoId, key, {
       return (await get(url, { ...options, timeout: Math.min(30000, remaining), maxRedirects: 0 })).data;
     } catch (err) {
       // Do not expose Axios request headers (which include the API key).
-      throw new Error(`YouTube Info ${stage} failed (HTTP ${err.response?.status || err.code || 'network error'}): ${responseDetail(err.response?.data, key)}`);
+      throw providerError(`YouTube Info ${stage} failed (HTTP ${err.response?.status || err.code || 'network error'})`, err.response?.data, key);
     }
   }
   let data = await request(`https://${HOST}/ajax/download.php`, 'start', {
@@ -67,7 +76,7 @@ async function fetchFromYouTubeInfo(videoId, key, {
       validProgress && pendingText && !explicitError;
     if (!data || explicitError || (![true, 1, '1'].includes(data.success) && !stillPreparing)) {
       const stage = attempt === 0 ? 'start' : 'progress';
-      throw new Error(`YouTube Info ${stage} rejected response: ${responseDetail(data, key)}`);
+      throw providerError(`YouTube Info ${stage} rejected response`, data, key);
     }
     const format = String(data.full_format || data.format || '');
     if (format && format !== '720' && !/^mp4\b/i.test(format)) {

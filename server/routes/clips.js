@@ -134,7 +134,7 @@ router.post("/upload", (req, res) => {
       if (err instanceof multer.MulterError) {
         if (err.code === "LIMIT_FILE_SIZE") {
           return res.status(400).json({
-            error: "Free demo uploads currently support videos up to 100 MB. You can use a YouTube URL for longer videos.",
+            error: "The upload limit is 100 MB. Choose a smaller video or export a shorter excerpt.",
           });
         }
         return res.status(400).json({ error: `Upload error: ${err.message}` });

@@ -111,7 +111,8 @@ test('creator generation caps long uploads at three clips and can use duration w
           generate: async options => {
             renderAttempts++;
             if (mode === "blocked-source") {
-              throw Object.assign(new Error("Source unavailable"), { code: "YOUTUBE_SOURCE_EXHAUSTED" });
+              const cause = Object.assign(new Error("Duration limit"), {code: "YOUTUBE_INFO_DURATION_LIMIT"});
+              throw Object.assign(new Error("Source unavailable", {cause}), {code: "YOUTUBE_SOURCE_EXHAUSTED"});
             }
             const fileName = `clip-${options.startTime.replace(/:/g, '-')}.mp4`;
             const outputPath = path.join(workspace.clipsDir, fileName);
@@ -135,6 +136,7 @@ test('creator generation caps long uploads at three clips and can use duration w
       } });
       if (mode === "blocked-source") {
         assert.equal(result.needsUpload, true);
+        assert.match(result.message, /standard duration limit/);
         assert.equal(renderAttempts, 1);
         assert.equal(result.suggestions.length, 3);
         continue;

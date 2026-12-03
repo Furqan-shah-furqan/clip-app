@@ -678,6 +678,7 @@ async function runSmartGeneration({
       onFallback: () => onProgress(45, "Preparing the source video with an alternate downloader..."),
     });
     let titleTranscriptionMs = 30000;
+    let sourceExceedsDownloadLimit = false;
     try {
     for (let i = 0; i < suggestions.length; i++) {
       if (await isCancelled()) throw new Error("Job cancelled by user");
@@ -775,7 +776,10 @@ async function runSmartGeneration({
       } catch (clipErr) {
         if (clipErr.message === "Job cancelled by user") throw clipErr;
         console.error(`[SmartGenerationService][Job ${generationJobId}] Moment ${i + 1} processing error:`, clipErr.message || clipErr);
-        if (clipErr.code === "YOUTUBE_SOURCE_EXHAUSTED") break;
+        if (clipErr.code === "YOUTUBE_SOURCE_EXHAUSTED") {
+          sourceExceedsDownloadLimit = clipErr.cause?.code === "YOUTUBE_INFO_DURATION_LIMIT";
+          break;
+        }
         // Requirement 4: Do not abort entire job if other clips succeeded or can succeed
       }
     }
@@ -791,12 +795,15 @@ async function runSmartGeneration({
       );
     } else {
       console.error(`[SmartGenerationService][Job ${generationJobId}] All clips failed for YouTube source.`);
+      const details = sourceExceedsDownloadLimit
+        ? "This YouTube video exceeds the backup downloader's standard duration limit."
+        : "Unable to download video clips from YouTube.";
       return {
         success: false,
         needsUpload: true,
         error: "YOUTUBE_CLIP_FAILED",
-        details: "Unable to download video clips from YouTube.",
-        message: "Unable to download video clips from YouTube. Upload the source video to continue.",
+        details,
+        message: details,
         suggestions,
         clips: [],
       };
