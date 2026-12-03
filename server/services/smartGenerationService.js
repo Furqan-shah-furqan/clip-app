@@ -219,7 +219,12 @@ async function getLocalSmartTranscript(inputPath, deadline = Infinity) {
       if (Date.now() >= deadline) break;
       try {
         const result = await new Promise((resolve, reject) => {
-          const child = spawn(pythonBin, [TRANSCRIBE_SCRIPT, videoPath], { windowsHide: true });
+          const options = { windowsHide: true };
+          if (Number.isFinite(deadline) && (process.env.RENDER || process.env.IS_RENDER)) {
+            // Clip titles are best-effort and share memory with the web process.
+            options.env = { ...process.env, WHISPER_MODEL: "tiny", WHISPER_CPU_THREADS: "1", WHISPER_BEAM_SIZE: "1" };
+          }
+          const child = spawn(pythonBin, [TRANSCRIBE_SCRIPT, videoPath], options);
           const timeout = Number.isFinite(deadline)
             ? setTimeout(() => child.kill(), Math.max(0, deadline - Date.now()))
             : null;

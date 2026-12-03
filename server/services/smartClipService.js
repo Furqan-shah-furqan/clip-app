@@ -456,8 +456,11 @@ async function smartGenerateClip({
 
       const ffmpegPath = getFFmpegPath();
 
+      // The Render worker shares its memory with the web process.
+      const renderThreadLimit = process.env.RENDER || process.env.IS_RENDER;
       const args = [
         "-y",
+        ...(renderThreadLimit ? ["-filter_threads", "1", "-filter_complex_threads", "1", "-threads", "1"] : []),
         "-ss",
         String(toSeconds(reframeStartTime)),
         "-i",
@@ -514,7 +517,7 @@ async function smartGenerateClip({
         "-movflags",
         "+faststart",
         "-threads",
-        "0",
+        renderThreadLimit ? "1" : "0",
         outputPath,
       );
 
