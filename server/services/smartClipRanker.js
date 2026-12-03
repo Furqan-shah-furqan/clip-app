@@ -1,3 +1,5 @@
+const getClipTitleFromText = require("../../public/clip-title");
+
 function clampNumber(value, min, max, fallback) {
   const num = Number(value);
   if (!Number.isFinite(num)) return fallback;
@@ -118,19 +120,6 @@ function getSentenceCount(text) {
   return normalizeText(text)
     .split(/[.!?]+/)
     .filter((part) => part.trim().length > 8).length;
-}
-
-function getTitleFromText(text = "") {
-  let clean = normalizeText(text)
-    .replace(/https?:\/\/\S+/gi, "")
-    .replace(/www\.\S+/gi, "")
-    .replace(/@\w+/g, "")
-    .replace(/[^\w\s.,!?'"-]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const sentence =
-    clean.split(/[.!?]/).find((part) => part.trim().length > 18) || clean;
-  return sentence.trim().slice(0, 78) || "Smart viral moment";
 }
 
 function scoreWindow(window) {
@@ -293,7 +282,6 @@ function findSmartClipMoments(segments = [], options = {}) {
             end: secondsToTime(endActual),
             durationSec: Math.round(currentDur),
             score: finalScore,
-            title: getTitleFromText(text),
             reason: scored.signals.slice(0, 3).join(" + "),
             signals: scored.signals,
             previewText: text.slice(0, 260),
@@ -330,7 +318,6 @@ function findSmartClipMoments(segments = [], options = {}) {
             end: secondsToTime(endSec),
             durationSec: Math.round(duration),
             score: finalScore,
-            title: getTitleFromText(text),
             reason: scored.signals.slice(0, 3).join(" + "),
             signals: scored.signals,
             previewText: text.slice(0, 260),
@@ -382,7 +369,7 @@ function findSmartClipMoments(segments = [], options = {}) {
 
   // 7. Return top candidates sliced to target quota
   const rankedMoments = selected.sort((a, b) => b.score - a.score);
-  return rankedMoments.slice(0, quota);
+  return rankedMoments.slice(0, quota).map((moment) => ({ ...moment, title: getClipTitleFromText(moment.text) }));
 }
 
 module.exports = { findSmartClipMoments, normalizeSegments, getDynamicClipQuota };

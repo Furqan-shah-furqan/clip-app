@@ -370,3 +370,55 @@ body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
   }
   .cf-navigation :hover > .ui-hover-sweep { visibility: hidden; }
 }
+
+/* Generated clips use the full results panel after the estimate is no longer needed. */
+:root body.home-page #expectedOutputCard { padding-top: 7px !important; }
+#expectedOutputCard .smart-clip-score-badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0;
+  background: rgb(0 0 0 / 50%);
+  color: #fff;
+}
+#expectedOutputCard .smart-clip-title-overlay {
+  color: #fff;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: linear-gradient(to top, rgb(0 0 0 / 90%), rgb(0 0 0 / 60%) 70%, transparent);
+}
+#expectedOutputCard .smart-clip-hover-actions {
+  inset: 50% 0 auto;
+  translate: 0 -50%;
+  display: flex;
+  gap: 0;
+  align-items: center;
+  justify-content: space-around;
+}
+:root body[data-cf-theme] #expectedOutputCard .smart-clip-mini-btn {
+  display: grid;
+  place-items: center;
+  width: min(30px, 22%) !important;
+  height: auto !important;
+  aspect-ratio: 1;
+  min-height: 0 !important;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 24%) !important;
+  border-radius: 8px !important;
+  background: rgb(0 0 0 / 75%);
+  color: #fff;
+}
+@media (hover: hover) and (pointer: fine) {
+  #expectedOutputCard .smart-clip-hover-actions { pointer-events: none; }
+  #expectedOutputCard .smart-clip-card:is(:hover, :focus-within) .smart-clip-hover-actions { pointer-events: auto; }
+  :root body[data-cf-theme] #expectedOutputCard .smart-clip-mini-btn:hover {
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink);
+  }
+}
