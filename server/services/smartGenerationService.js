@@ -1,4 +1,5 @@
 const fs = require("fs");
+const getClipTitleFromText = require("../../public/clip-title");
 const path = require("path");
 const axios = require("axios");
 const { spawn } = require("child_process");
@@ -206,7 +207,7 @@ function generateFallbackSegments() {
   return [];
 }
 
-async function getLocalSmartTranscript(inputPath) {
+async function getLocalSmartTranscript(inputPath, deadline = Infinity) {
   const videoPath = resolveSmartInputVideo(inputPath);
   if (!videoPath) throw new Error("Input video file not found for smart clipping");
 
@@ -215,20 +216,25 @@ async function getLocalSmartTranscript(inputPath) {
 
   if (fs.existsSync(TRANSCRIBE_SCRIPT)) {
     for (const pythonBin of pythonCandidates) {
+      if (Date.now() >= deadline) break;
       try {
         const result = await new Promise((resolve, reject) => {
           const child = spawn(pythonBin, [TRANSCRIBE_SCRIPT, videoPath], { windowsHide: true });
+          const timeout = Number.isFinite(deadline)
+            ? setTimeout(() => child.kill(), Math.max(0, deadline - Date.now()))
+            : null;
           let stdout = "", stderr = "";
           child.stdout.on("data", (d) => { stdout += d.toString(); });
           child.stderr.on("data", (d) => { stderr += d.toString(); });
           child.on("close", (code) => {
+            clearTimeout(timeout);
             if (code !== 0) return reject(new Error(stderr || "Transcription failed"));
             try {
               const parsed = JSON.parse(stdout || "{}");
               resolve(Array.isArray(parsed.segments) ? parsed.segments : []);
             } catch { reject(new Error("Invalid transcription output")); }
           });
-          child.on("error", reject);
+          child.on("error", (error) => { clearTimeout(timeout); reject(error); });
         });
         if (result.length) return result;
       } catch { continue; }
@@ -402,12 +408,13 @@ async function downloadVideoViaRapidApi(
   return targetPath;
 }
 
-function buildSmartGeneratedClipPayload(result, suggestion, index, normalizedSourceType, options = {}) {
+function buildSmartGeneratedClipPayload(result, suggestion, normalizedSourceType, options = {}) {
   const outputStat = fs.existsSync(result.outputPath) ? fs.statSync(result.outputPath) : null;
   const startTime = suggestion.start || secondsToTime(suggestion.startSec || 0);
   const endTime = suggestion.end || secondsToTime(suggestion.endSec || 0);
   const duration = Math.max(0, timeToSeconds(endTime) - timeToSeconds(startTime));
 
+  const title = suggestion.title || `Moment at ${startTime}`;
   const persistentUrl = options.storageUrl || null;
   const localDownloadUrl = `/api/files/download/${result.fileName}`;
   const accessibleUrl = persistentUrl || localDownloadUrl;
@@ -433,8 +440,8 @@ function buildSmartGeneratedClipPayload(result, suggestion, index, normalizedSou
     durationSec: duration,
     size: outputStat?.size || 0,
     sourceType: normalizedSourceType,
-    hook: suggestion.title || `Smart Clip #${index + 1}`,
-    title: suggestion.title || `Smart Clip #${index + 1}`,
+    hook: title,
+    title,
     smartScore: suggestion.score || 0,
     score: suggestion.score || 0,
     smartReason: suggestion.reason || "Smart transcript moment",
@@ -597,7 +604,7 @@ async function runSmartGeneration({
             end: secondsToTime(Math.min(groupEnd, groupStart + clipDuration)),
             durationSec: Math.min(groupEnd, groupStart + clipDuration) - groupStart,
             score: 35,
-            title: groupText.join(" ").slice(0, 78) || "Video moment",
+            title: getClipTitleFromText(groupText.join(" ")),
             reason: "transcript segment",
             signals: ["transcript segment"],
             previewText: groupText.join(" ").slice(0, 260),
@@ -635,7 +642,7 @@ async function runSmartGeneration({
           end: secondsToTime(endSec),
           durationSec: endSec - startSec,
           score: 30,
-          title: `Video Clip ${i + 1}`,
+          title: `Moment at ${secondsToTime(startSec)}`,
           reason: "time-based fallback",
           signals: ["time-based"],
           previewText: "",
@@ -670,6 +677,7 @@ async function runSmartGeneration({
       sourceUrl, sourceDir: workspace.sourceDir, isCancelled,
       onFallback: () => onProgress(45, "Preparing the source video with an alternate downloader..."),
     });
+    let titleTranscriptionMs = 30000;
     try {
     for (let i = 0; i < suggestions.length; i++) {
       if (await isCancelled()) throw new Error("Job cancelled by user");
@@ -699,6 +707,15 @@ async function runSmartGeneration({
           outputDir: workspace.clipsDir,
           jobId: generationJobId,
         });
+
+        if (suggestion.reason === "time-based fallback" && titleTranscriptionMs > 0) {
+          const started = Date.now();
+          const segments = await getLocalSmartTranscript(result.outputPath, started + titleTranscriptionMs).catch(() => []);
+          titleTranscriptionMs -= Date.now() - started;
+          if (await isCancelled()) throw new Error("Job cancelled by user");
+          const title = getClipTitleFromText(segments.map((segment) => segment.text).join(" "));
+          if (title) suggestion.title = title;
+        }
 
         // Ensure clip is also present in exportsDir for global downloads/views
         const targetExportPath = path.join(exportsDir, result.fileName);
@@ -747,7 +764,7 @@ async function runSmartGeneration({
               }))
           : [];
 
-        const clipPayload = buildSmartGeneratedClipPayload(result, suggestion, i, normalizedSourceType, {
+        const clipPayload = buildSmartGeneratedClipPayload(result, suggestion, normalizedSourceType, {
           storageUrl,
           captions: clipCaptions,
         });
@@ -891,7 +908,7 @@ async function runSmartGeneration({
               }))
           : [];
 
-        clips.push(buildSmartGeneratedClipPayload(result, suggestion, i, normalizedSourceType, {
+        clips.push(buildSmartGeneratedClipPayload(result, suggestion, normalizedSourceType, {
           storageUrl,
           captions: localClipCaptions,
         }));

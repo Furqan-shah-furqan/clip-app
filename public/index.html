@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="/clipflow-input.css?v=20261125" />
   <link rel="stylesheet" href="/customer.css"><script src="/customer.js" defer></script><link rel="stylesheet" href="/navigation.css"><script src="/navigation.js?v=theme-1" defer></script><link rel="stylesheet" href="/workspace-sidebar.css?v=design-2"><script src="/workspace-sidebar.js?v=design-2" defer></script><link rel="stylesheet" href="clip-input-card.css?v=card-3"><link rel="stylesheet" href="/theme-system.css?v=warm-1"><script src="/theme-system.js?v=motion-1" defer></script><link rel="stylesheet" href="/ui-kit.css?v=profile-connections-1">
 <script src="/ui-kit.js?v=design-2" defer></script>
-<link rel="stylesheet" href="/studio-motion.css?v=5">
+<link rel="stylesheet" href="/studio-motion.css?v=6">
 <script src="/studio-motion.js?v=4" defer></script>
 </head>
   <body class="home-page theme-dark">
@@ -297,36 +297,9 @@
           <!-- Smart clip results section -->
           <section class="created-clips-strip">
             <div class="expected-output-card" id="expectedOutputCard">
-            <div class="created-clips-strip-head">
-              <div>
-                <h3>Smart clip results</h3>
-              </div>
-
-              <div class="created-clips-actions">
-                <button class="action-btn ghost icon-action-btn" id="downloadAllBtn" title="Download All" type="button">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                    <polyline points="7 10 12 15 17 10"/>
-                    <line x1="12" y1="15" x2="12" y2="3"/>
-                  </svg>
-                </button>
-
-                <button class="action-btn danger icon-action-btn" id="deleteAllBtn" title="Delete All" type="button">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="3 6 5 6 21 6"/>
-                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
-                    <path d="M10 11v6"/>
-                    <path d="M14 11v6"/>
-                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-
               <!-- Left Summary Column -->
               <div class="expected-output-summary" id="expectedOutputSummary">
-                <div class="expected-output-kicker"><span aria-hidden="true">▣</span><span id="expectedOutputKickerText">Expected output</span></div>
+                <div class="expected-output-kicker"><span id="expectedOutputKickerText">Expected output</span></div>
                 <p id="expectedOutputDuration">Add a video to estimate your output</p>
                 <strong id="expectedOutputCount">5 clips</strong>
                 <div id="expectedOutputProgressBar" style="display: none; width: 100%; max-width: 480px; height: 8px; background: rgba(255,255,255,0.15); border-radius: 4px; margin-top: 12px; overflow: hidden;">
@@ -691,7 +664,7 @@
     </div>
 
     <script src="captionClient.js?v=20260922"></script>
-    <script src="/generation-copy.js?v=2"></script><script src="app.js?v=motion-3"></script>
+    <script src="/generation-copy.js?v=2"></script><script src="/clip-title.js?v=1"></script><script src="app.js?v=clip-cards-1"></script>
     <script src="dropdowns.js?v=design-2"></script>
     <script src="hero.js?v=motion-2"></script>
   </body>

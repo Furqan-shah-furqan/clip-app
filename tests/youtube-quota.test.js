@@ -116,7 +116,12 @@ test('creator generation caps long uploads at three clips and can use duration w
         return realRequire(name);
       },
     });
-    vm.runInContext('getYouTubeSmartTranscript = async () => [];', h);
+    vm.runInContext(`
+      getYouTubeSmartTranscript = async () => [];
+      getLocalSmartTranscript = async (inputPath) => inputPath.includes("clip-00-14-45")
+        ? []
+        : [{ text: "We were driving home. I can't believe the car landed there!" }];
+    `, h);
     try {
       const result = await h.module.exports.runSmartGeneration({ generationJobId: 'creator', payload: {
         sourceType: 'youtube', sourceUrl, maxClips: 3, videoDurationSec: 3600,
@@ -124,7 +129,12 @@ test('creator generation caps long uploads at three clips and can use duration w
       } });
       assert.equal(result.success, true);
       assert.equal(result.clips.length, 3);
-      if (missingTranscript) assert.ok(result.suggestions.every(s => s.reason === 'time-based fallback'));
+      if (missingTranscript) {
+        assert.ok(result.suggestions.every(s => s.reason === 'time-based fallback'));
+        assert.equal(result.clips[0].title, 'Moment at 00:14:45');
+        assert.equal(result.clips[1].title, "I can't believe the car landed there!");
+        assert.equal(result.clips[1].hook, result.clips[1].title);
+      }
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
 });

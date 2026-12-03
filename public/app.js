@@ -469,7 +469,7 @@ const generationActionRow = document.getElementById("generationActionRow");
 const expectedOutputCard = document.getElementById("expectedOutputCard");
 const expectedOutputDuration = document.getElementById("expectedOutputDuration");
 const expectedOutputCount = document.getElementById("expectedOutputCount");
-const expectedOutputPreviews = document.getElementById("expectedOutputPreviews");
+const expectedOutputSummary = document.getElementById("expectedOutputSummary");
 let generationEtaTimer = null;
 let generationEtaDeadline = 0;
 
@@ -705,8 +705,6 @@ const possibleClipsText = document.getElementById("possibleClipsText");
 const totalPossibleClips = document.getElementById("totalPossibleClips");
 const clipLengthInfo = document.getElementById("clipLengthInfo");
 const generatedClipsGrid = document.getElementById("expectedOutputClipsGrid") || document.getElementById("generatedClipsGrid");
-const downloadAllBtn = document.getElementById("downloadAllBtn");
-const deleteAllBtn = document.getElementById("deleteAllBtn");
 const gridViewBtn = document.getElementById("gridViewBtn");
 const scrollViewBtn = document.getElementById("scrollViewBtn");
 const generateHooksBtn = document.getElementById("generateHooksBtn");
@@ -1368,7 +1366,6 @@ function updateExpectedOutputCard() {
   const kicker = document.getElementById("expectedOutputKickerText");
   const bar = document.getElementById("expectedOutputProgressBar");
   const eta = document.getElementById("expectedOutputEtaText");
-  const expectedClipsGrid = document.getElementById("expectedOutputClipsGrid");
 
   if (!state.isGenerating) {
     if (kicker) kicker.textContent = "Expected output";
@@ -1376,9 +1373,6 @@ function updateExpectedOutputCard() {
     if (eta) eta.style.display = "none";
 
     if (state.generatedClips && state.generatedClips.length > 0) {
-      if (kicker) kicker.textContent = "Generated clips";
-      if (expectedOutputDuration) expectedOutputDuration.textContent = `Created ${state.generatedClips.length} viral clips from your video`;
-      if (expectedOutputCount) expectedOutputCount.textContent = `${state.generatedClips.length} ${state.generatedClips.length === 1 ? "clip" : "clips"} generated`;
       renderGeneratedClips();
     } else {
       if (expectedOutputDuration) {
@@ -1583,20 +1577,12 @@ function applyClipsView() {
 
 function deleteClip(index) {
   state.generatedClips.splice(index, 1);
-  delete state.clipCaptions[index];
+  for (let remaining = index; remaining < state.generatedClips.length; remaining++) {
+    state.clipCaptions[remaining] = state.clipCaptions[remaining + 1];
+  }
+  delete state.clipCaptions[state.generatedClips.length];
   state.generatedClip = state.generatedClips[0] || null;
   renderGeneratedClips();
-  persistStudioSession();
-}
-
-function deleteAllClips() {
-  state.generatedClips = [];
-  state.smartSuggestions = [];
-  state.generatedClip = null;
-  state.clipCaptions = {};
-  renderGeneratedClips();
-  updateProgress(0, "Ready");
-  _currentProgress = 0;
   persistStudioSession();
 }
 
@@ -1657,7 +1643,7 @@ async function openClip(index) {
   clipModalVideo.load();
 
   if (clipModalTitle) {
-    clipModalTitle.textContent = clip.hook || autoHookForClip(index);
+    clipModalTitle.textContent = clipDisplayTitle(clip, index);
   }
 
   if (clipModalMeta) {
@@ -1737,6 +1723,15 @@ const SVG_DOWNLOAD = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none
 const SVG_DELETE = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`;
 const SVG_EDIT = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`;
 
+function clipDisplayTitle(clip, index) {
+  const legacyTitle = /^(?:(?:smart|video) )?clip(?:\s*#?\d+)?$|^smart viral moment$|^video moment$/i;
+  const savedTitle = [clip.title, clip.hook].find((value) => value?.trim() && !legacyTitle.test(value.trim()));
+  if (savedTitle) return savedTitle.trim();
+  const captions = state.clipCaptions[index] || clip.captions || [];
+  const transcriptTitle = getClipTitleFromText(clip.previewText || (Array.isArray(captions) ? captions.map((caption) => caption.text).join(" ") : ""));
+  return transcriptTitle || `Moment at ${secondsToTime(clip.startSec ?? timeToSeconds(clip.startTime))}`;
+}
+
 function renderGeneratedClips() {
   if (!generatedClipsGrid) return;
   expectedOutputCard?.classList.remove("is-generating");
@@ -1745,9 +1740,7 @@ function renderGeneratedClips() {
   renderProjectHistory(lastProjectsCache);
 
   const expectedClipsGrid = document.getElementById("expectedOutputClipsGrid");
-  const kicker = document.getElementById("expectedOutputKickerText");
-  const bar = document.getElementById("expectedOutputProgressBar");
-  const eta = document.getElementById("expectedOutputEtaText");
+  if (expectedOutputSummary) expectedOutputSummary.hidden = state.generatedClips.length > 0;
 
   if (!state.generatedClips.length) {
     generatedClipsGrid.innerHTML = `<div class="empty-state">No smart clips generated yet.</div>`;
@@ -1759,16 +1752,9 @@ function renderGeneratedClips() {
     return;
   }
 
-  if (kicker) kicker.textContent = "✨ GENERATED CLIPS";
-  if (bar) bar.style.display = "none";
-  if (eta) eta.style.display = "none";
-  if (expectedOutputDuration) expectedOutputDuration.textContent = `Created ${state.generatedClips.length} viral clips from your video`;
-  if (expectedOutputCount) expectedOutputCount.textContent = `${state.generatedClips.length} ${state.generatedClips.length === 1 ? "clip" : "clips"} ready`;
-  if (expectedOutputPreviews) expectedOutputPreviews.style.display = "none";
-
   const clipsHtml = state.generatedClips
     .map((clip, index) => {
-      const hook = escapeHtml(clip.hook || autoHookForClip(index));
+      const title = escapeHtml(clipDisplayTitle(clip, index));
       const rawFn = clip.fileName || (clip.outputPath ? clip.outputPath.split(/[/\\]/).pop() : "");
       let downloadUrl = clip.downloadUrl || "";
       if (!downloadUrl && rawFn) {
@@ -1778,30 +1764,17 @@ function renderGeneratedClips() {
       const safeDownloadUrl = escapeHtml(downloadUrl);
       const videoSrc = downloadUrl ? (downloadUrl.includes("#t=") ? downloadUrl : `${downloadUrl}#t=0.001`) : "";
       const posterUrl = escapeHtml(clip.thumbnail || state.uploadedProject?.thumbnail || "");
-      const num = String(index + 1).padStart(2, "0");
-
-      const exactDuration =
-        clip.duration != null
-          ? formatShortDuration(clip.duration)
-          : formatShortDuration(
-              Math.max(
-                0,
-                timeToSeconds(clip.endTime || "00:00:30") -
-                  timeToSeconds(clip.startTime || "00:00:00"),
-              ),
-            );
-
-      const score = Math.round(Number(clip.smartScore) || (98 - (index * 3) % 45));
+      const score = Math.round(Number(clip.smartScore ?? clip.score));
 
       return `
-      <article class="clip-card smart-clip-card ${index === 0 ? "is-selected" : ""}" data-card-index="${index}" data-state="loaded" style="cursor: pointer;" title="Click to edit captions">
+      <article class="clip-card smart-clip-card ${index === 0 ? "is-selected" : ""}" data-card-index="${index}" data-state="loaded" style="cursor: pointer;" title="${title}">
         ${
           videoSrc
             ? `<video class="smart-clip-media" src="${videoSrc}" poster="${posterUrl}" muted loop playsinline preload="auto"></video>`
             : (posterUrl ? `<img class="smart-clip-media" src="${posterUrl}" alt="" />` : `<div class="smart-clip-media" style="background: #240a2c;"></div>`)
         }
-        <div class="smart-clip-score-badge">${score}</div>
-        <div class="smart-clip-title-overlay">${hook}</div>
+        ${Number.isFinite(score) ? `<div class="smart-clip-score-badge" aria-label="Clip score ${score}">${score}</div>` : ""}
+        <div class="smart-clip-title-overlay">${title}</div>
         <div class="smart-clip-hover-actions">
           <a
             class="smart-clip-mini-btn"
@@ -1842,7 +1815,7 @@ function renderGeneratedClips() {
 
           <button
             type="button"
-            class="smart-clip-mini-btn danger"
+            class="smart-clip-mini-btn"
             data-action="delete"
             data-index="${index}"
             title="Delete"
@@ -4170,7 +4143,7 @@ async function consumeCompletedClips(rawClips = []) {
         ? Number(clip.duration)
         : Math.max(0, Number(clip.durationSec || 0)),
     hook: clip.hook || clip.title || `Smart Clip #${index + 1}`,
-    smartScore: Number(clip.smartScore || clip.score || 85),
+    smartScore: clip.smartScore ?? clip.score,
     smartReason: clip.smartReason || formatSmartReason(clip),
     previewText: clip.previewText || clip.text || "",
   }));
@@ -4236,6 +4209,7 @@ function showUploadRequiredForSmartClips(data) {
   const suggestions = Array.isArray(data?.suggestions) ? data.suggestions : [];
 
   if (generatedClipsGrid) {
+    if (expectedOutputSummary) expectedOutputSummary.hidden = true;
     generatedClipsGrid.innerHTML = `
       <div style="
         padding: 24px;
@@ -4445,8 +4419,6 @@ startTimeInput?.addEventListener("input", () => {
 
 state.clipsView = "story";
 
-downloadAllBtn?.addEventListener("click", downloadAllClips);
-deleteAllBtn?.addEventListener("click", deleteAllClips);
 
 function getCleanSmartClipError(error) {
   const raw = String(error?.message || error || "");
@@ -4571,27 +4543,6 @@ async function downloadClip(index) {
     );
   } catch (error) {
     alert(`Download failed: ${error.message}`);
-  }
-}
-
-async function downloadAllClips() {
-  if (!state.generatedClips.length) {
-    alert("No clips to download.");
-    return;
-  }
-  for (let i = 0; i < state.generatedClips.length; i++) {
-    const clip = state.generatedClips[i];
-    if (!clip?.downloadUrl) continue;
-    try {
-      await triggerDirectDownload(
-        clip.downloadUrl,
-        clip.fileName || `clip-${i + 1}.mp4`,
-      );
-    } catch (error) {
-      alert(`Download failed: ${error.message}`);
-      break;
-    }
-    await new Promise((r) => setTimeout(r, 180));
   }
 }
 
