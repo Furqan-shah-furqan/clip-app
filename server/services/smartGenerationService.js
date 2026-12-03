@@ -775,6 +775,7 @@ async function runSmartGeneration({
       } catch (clipErr) {
         if (clipErr.message === "Job cancelled by user") throw clipErr;
         console.error(`[SmartGenerationService][Job ${generationJobId}] Moment ${i + 1} processing error:`, clipErr.message || clipErr);
+        if (clipErr.code === "YOUTUBE_SOURCE_EXHAUSTED") break;
         // Requirement 4: Do not abort entire job if other clips succeeded or can succeed
       }
     }

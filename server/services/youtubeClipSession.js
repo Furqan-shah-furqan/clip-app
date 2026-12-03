@@ -32,7 +32,11 @@ function createYouTubeClipSession({ sourceUrl, sourceDir, isCancelled = () => fa
         // once per remaining moment in the same job.
         sourcePromise = Promise.resolve().then(() => download({
           sourceUrl, targetPath: sourcePath, skipFast: true,
-        }));
+        })).catch((cause) => {
+          const error = new Error(cause.message, { cause });
+          error.code = "YOUTUBE_SOURCE_EXHAUSTED";
+          throw error;
+        });
       }
       const inputPath = await sourcePromise;
       await checkCancelled();

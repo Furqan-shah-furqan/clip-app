@@ -2625,8 +2625,9 @@ document.getElementById("clipEditorGenerate")?.addEventListener("click", () => {
   smartClipBtn?.click();
 });
 
-videoInput?.addEventListener("change", async (e) => {
-  const file = e.target.files?.[0];
+videoInput?.addEventListener("change", (event) => uploadStudioSource(event.target.files?.[0]));
+
+async function uploadStudioSource(file, recoverySegments = []) {
   if (!file) return;
   if (ytUrlInput) ytUrlInput.value = "";
   if (clearUrlBtn) clearUrlBtn.style.display = "none";
@@ -2663,6 +2664,7 @@ videoInput?.addEventListener("change", async (e) => {
     const result = await uploadWithXHR(`${API_BASE}/clips/upload`, formData);
 
     state.uploadedProject = result.project;
+    if (recoverySegments.length) state.uploadedProject.recoverySegments = recoverySegments;
     state.savedProjectId = null;
     setProjectInfo(file.name, formatBytes(file.size));
     renderGeneratedClips();
@@ -2673,7 +2675,7 @@ videoInput?.addEventListener("change", async (e) => {
     updateProgress(0, "Upload failed");
     alert(`Upload failed: ${error.message}`);
   }
-});
+}
 
 videoPreview?.addEventListener("loadedmetadata", () => {
   state.videoDurationSeconds = Math.floor(videoPreview.duration || 0);
@@ -3791,9 +3793,8 @@ function buildSmartSuggestBody() {
       state.uploadedProject.inputPath ||
       state.uploadedProject.localPath ||
       "";
-    body.storageUrl =
-      state.uploadedProject.storageUrl ||
-      "";
+    body.storageUrl = state.uploadedProject.storageUrl || "";
+    if (state.uploadedProject.recoverySegments?.length) body.segments = state.uploadedProject.recoverySegments;
   }
   if (state.dualViewCrop?.main) body.dualView = state.dualViewCrop;
 
@@ -4177,9 +4178,8 @@ function showUploadRequiredForSmartClips(data) {
           Upload Source Video
         </button>
       </div>
-      <div style="grid-column: 1 / -1; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));">
+      <div style="grid-column: 1 / -1; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));">
       ${suggestions
-        .slice(0, 5)
         .map((item, index) => {
           const score = Math.round(Number(item.score || 0));
           const title = escapeHtml(item.title || item.hook || `Smart Moment #${index + 1}`);
@@ -4202,7 +4202,13 @@ function showUploadRequiredForSmartClips(data) {
         .join("")}
       </div>
     `;
-    document.getElementById("uploadSourceVideoBtn").addEventListener("click", () => videoInput?.click());
+    const recoveryInput = document.createElement("input");
+    recoveryInput.type = "file";
+    recoveryInput.accept = videoInput?.accept || "video/*";
+    recoveryInput.hidden = true;
+    generatedClipsGrid.append(recoveryInput);
+    recoveryInput.addEventListener("change", () => uploadStudioSource(recoveryInput.files?.[0], suggestions));
+    document.getElementById("uploadSourceVideoBtn").addEventListener("click", () => recoveryInput.click());
   }
 }
 
