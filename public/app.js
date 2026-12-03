@@ -467,9 +467,6 @@ const smartClipBtn = document.getElementById("smartClipBtn");
 const cancelGenerationBtn = document.getElementById("cancelGenerationBtn");
 const generationActionRow = document.getElementById("generationActionRow");
 const expectedOutputCard = document.getElementById("expectedOutputCard");
-const expectedOutputDuration = document.getElementById("expectedOutputDuration");
-const expectedOutputCount = document.getElementById("expectedOutputCount");
-const expectedOutputSummary = document.getElementById("expectedOutputSummary");
 let generationEtaTimer = null;
 let generationEtaDeadline = 0;
 
@@ -514,11 +511,14 @@ function estimateGenerationSeconds(progress = 5, elapsedSeconds = 0) {
 function renderGenerationControls(mode = "idle", etaSeconds = null) {
   const normalized = String(mode || "idle").toLowerCase();
 
+  if (cancelGenerationBtn) {
+    cancelGenerationBtn.disabled = normalized !== "active";
+    const label = normalized === "cancelling" ? "Cancelling clip generation" : "Cancel clip generation";
+    cancelGenerationBtn.title = label;
+    cancelGenerationBtn.setAttribute("aria-label", label);
+  }
+
   if (normalized === "starting") {
-    if (cancelGenerationBtn) {
-      cancelGenerationBtn.classList.add("is-hidden");
-      cancelGenerationBtn.disabled = true;
-    }
     if (smartClipBtn) {
       smartClipBtn.disabled = true;
       smartClipBtn.textContent = "Starting...";
@@ -529,13 +529,6 @@ function renderGenerationControls(mode = "idle", etaSeconds = null) {
   }
 
   if (normalized === "active") {
-    if (cancelGenerationBtn) {
-      cancelGenerationBtn.classList.remove("is-hidden");
-      cancelGenerationBtn.disabled = false;
-      cancelGenerationBtn.textContent = "✕";
-      cancelGenerationBtn.title = "Cancel generation";
-      cancelGenerationBtn.setAttribute("aria-label", "Cancel clip generation");
-    }
     if (smartClipBtn) {
       smartClipBtn.disabled = true;
       if (etaSeconds !== null) setGenerationCountdown(etaSeconds);
@@ -547,13 +540,6 @@ function renderGenerationControls(mode = "idle", etaSeconds = null) {
   }
 
   if (normalized === "cancelling") {
-    if (cancelGenerationBtn) {
-      cancelGenerationBtn.classList.remove("is-hidden");
-      cancelGenerationBtn.disabled = true;
-      cancelGenerationBtn.textContent = "…";
-      cancelGenerationBtn.title = "Cancelling...";
-      cancelGenerationBtn.setAttribute("aria-label", "Cancelling clip generation");
-    }
     if (smartClipBtn) {
       smartClipBtn.disabled = true;
       smartClipBtn.textContent = "Cancelling...";
@@ -565,13 +551,6 @@ function renderGenerationControls(mode = "idle", etaSeconds = null) {
 
   // Default: IDLE
   stopGenerationCountdown();
-  if (cancelGenerationBtn) {
-    cancelGenerationBtn.classList.add("is-hidden");
-    cancelGenerationBtn.disabled = false;
-    cancelGenerationBtn.textContent = "✕";
-    cancelGenerationBtn.title = "Cancel generation";
-    cancelGenerationBtn.setAttribute("aria-label", "Cancel clip generation");
-  }
   if (smartClipBtn) {
     smartClipBtn.disabled = false;
     smartClipBtn.textContent = "Generate Clips";
@@ -1022,29 +1001,12 @@ function updateProgress(percent, label = "Processing...", etaSeconds = null) {
     }
   }
 
-  const expKicker = document.getElementById("expectedOutputKickerText");
-  const expBar = document.getElementById("expectedOutputProgressBar");
-  const expFill = document.getElementById("expectedOutputProgressFill");
-  const expEta = document.getElementById("expectedOutputEtaText");
   const expClipsGrid = document.getElementById("expectedOutputClipsGrid");
-  expectedOutputCard?.classList.add("is-generating");
-  const expCount = getAutoSmartClipCount();
-
-  if (expKicker) expKicker.textContent = "Generating clips…";
-  if (expectedOutputDuration) expectedOutputDuration.textContent = label || `Generating ${expCount} viral clips with AI...`;
-  if (expectedOutputCount) expectedOutputCount.textContent = `Clip generation in progress (${Math.round(p)}%)`;
-  if (expBar) expBar.style.display = "block";
-  if (expFill) expFill.style.width = `${Math.max(2, Math.min(100, p))}%`;
-  if (expEta) {
-    expEta.style.display = "block";
-    const rem = etaSeconds !== null && etaSeconds !== undefined ? etaSeconds : estimateGenerationSeconds(p);
-    expEta.textContent = `Generating ${expCount} clips • Estimated time remaining: ${formatEtaText(rem)}`;
-  }
   if (expClipsGrid) {
     expClipsGrid.style.display = "grid";
     if (!state.generatedClips || !state.generatedClips.length) {
       if (!expClipsGrid.children.length) {
-        renderPlaceholderClips(expCount);
+        renderPlaceholderClips(getAutoSmartClipCount());
       }
     }
   }
@@ -1360,31 +1322,12 @@ function renderPlaceholderClips(count) {
 }
 
 function updateExpectedOutputCard() {
-  if (!expectedOutputCard) return;
-  const duration = Number(state.videoDurationSeconds || state.uploadedProject?.duration || 0);
-  const count = typeof window.__testClipCount === "number" ? window.__testClipCount : getAutoSmartClipCount();
-  const kicker = document.getElementById("expectedOutputKickerText");
-  const bar = document.getElementById("expectedOutputProgressBar");
-  const eta = document.getElementById("expectedOutputEtaText");
-
-  if (!state.isGenerating) {
-    if (kicker) kicker.textContent = "Expected output";
-    if (bar) bar.style.display = "none";
-    if (eta) eta.style.display = "none";
-
-    if (state.generatedClips && state.generatedClips.length > 0) {
-      renderGeneratedClips();
-    } else {
-      if (expectedOutputDuration) {
-        expectedOutputDuration.textContent = duration
-          ? `This ${Math.max(1, Math.round(duration / 60))}-minute video should produce`
-          : "Add a video to estimate your output";
-      }
-      if (expectedOutputCount) {
-        expectedOutputCount.textContent = `${count} ${count === 1 ? "clip" : "clips"}`;
-      }
-      renderPlaceholderClips(count);
-    }
+  if (!expectedOutputCard || state.isGenerating) return;
+  if (state.generatedClips.length) {
+    renderGeneratedClips();
+  } else {
+    const count = typeof window.__testClipCount === "number" ? window.__testClipCount : getAutoSmartClipCount();
+    renderPlaceholderClips(count);
   }
 }
 
@@ -1734,13 +1677,11 @@ function clipDisplayTitle(clip, index) {
 
 function renderGeneratedClips() {
   if (!generatedClipsGrid) return;
-  expectedOutputCard?.classList.remove("is-generating");
   applyClipsView();
   persistStudioSession();
   renderProjectHistory(lastProjectsCache);
 
   const expectedClipsGrid = document.getElementById("expectedOutputClipsGrid");
-  if (expectedOutputSummary) expectedOutputSummary.hidden = state.generatedClips.length > 0;
 
   if (!state.generatedClips.length) {
     generatedClipsGrid.innerHTML = `<div class="empty-state">No smart clips generated yet.</div>`;
@@ -4209,7 +4150,6 @@ function showUploadRequiredForSmartClips(data) {
   const suggestions = Array.isArray(data?.suggestions) ? data.suggestions : [];
 
   if (generatedClipsGrid) {
-    if (expectedOutputSummary) expectedOutputSummary.hidden = true;
     generatedClipsGrid.innerHTML = `
       <div style="
         padding: 24px;
@@ -4356,7 +4296,7 @@ smartClipBtn?.addEventListener("click", async () => {
     }
 
     // Step 19: Only transition to active AFTER job creation succeeds
-    // 1. Temporarily show "Starting...", keep cancel button hidden
+    // 1. Temporarily show "Starting...", keep the Cancel button disabled
     renderGenerationControls("starting");
 
     state.smartSuggestions = [];

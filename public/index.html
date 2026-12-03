@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="/clipflow-input.css?v=20261125" />
   <link rel="stylesheet" href="/customer.css"><script src="/customer.js" defer></script><link rel="stylesheet" href="/navigation.css"><script src="/navigation.js?v=theme-1" defer></script><link rel="stylesheet" href="/workspace-sidebar.css?v=design-2"><script src="/workspace-sidebar.js?v=design-2" defer></script><link rel="stylesheet" href="clip-input-card.css?v=card-3"><link rel="stylesheet" href="/theme-system.css?v=warm-1"><script src="/theme-system.js?v=motion-1" defer></script><link rel="stylesheet" href="/ui-kit.css?v=profile-connections-1">
 <script src="/ui-kit.js?v=design-2" defer></script>
-<link rel="stylesheet" href="/studio-motion.css?v=6">
+<link rel="stylesheet" href="/studio-motion.css?v=7">
 <script src="/studio-motion.js?v=4" defer></script>
 </head>
   <body class="home-page theme-dark">
@@ -142,7 +142,9 @@
         <p class="clip-card-stage clip-card-row" id="heroGenerationStage" role="status" aria-live="polite"><span>Add a video to get started</span></p>
         <div class="clip-card-loading" aria-hidden="true"><span style="animation-delay:-0.00s"></span><span style="animation-delay:-0.14s"></span><span style="animation-delay:-0.28s"></span><span style="animation-delay:-0.42s"></span><span style="animation-delay:-0.56s"></span><span style="animation-delay:-0.70s"></span><span style="animation-delay:-0.84s"></span><span style="animation-delay:-0.98s"></span><span style="animation-delay:-1.12s"></span><span style="animation-delay:-1.26s"></span><span style="animation-delay:-1.40s"></span><span style="animation-delay:-1.54s"></span><span style="animation-delay:-1.68s"></span><span style="animation-delay:-1.82s"></span><span style="animation-delay:-1.96s"></span></div>
       </div>
-      <button id="cancelGenerationBtn" type="button" class="cancel-generation-btn is-hidden" aria-label="Cancel clip generation">✕</button>
+      <button id="cancelGenerationBtn" type="button" class="cancel-generation-btn" aria-label="Cancel clip generation" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
     </div>
 
     <div id="generationActionRow" class="clip-card-generate-row clip-card-row"><button type="button" class="clip-card-frame-btn" id="heroLoadingStatus" disabled>Frame Editor</button>
@@ -297,18 +299,6 @@
           <!-- Smart clip results section -->
           <section class="created-clips-strip">
             <div class="expected-output-card" id="expectedOutputCard">
-              <!-- Left Summary Column -->
-              <div class="expected-output-summary" id="expectedOutputSummary">
-                <div class="expected-output-kicker"><span id="expectedOutputKickerText">Expected output</span></div>
-                <p id="expectedOutputDuration">Add a video to estimate your output</p>
-                <strong id="expectedOutputCount">5 clips</strong>
-                <div id="expectedOutputProgressBar" style="display: none; width: 100%; max-width: 480px; height: 8px; background: rgba(255,255,255,0.15); border-radius: 4px; margin-top: 12px; overflow: hidden;">
-                  <div id="expectedOutputProgressFill" style="width: 0%; height: 100%; background: linear-gradient(90deg, #ec4899, #a855f7); transition: width 0.3s ease;"></div>
-                </div>
-                <p id="expectedOutputEtaText" style="display: none; margin-top: 8px; font-size: 0.88rem; color: #f2c4f5; font-weight: 600;"></p>
-              </div>
-
-              <!-- Right Grid Column -->
               <div class="expected-output-grid-col" id="expectedOutputGridCol" role="region" aria-label="Generated clips" tabindex="0">
                 <div class="smart-clip-grid" id="expectedOutputClipsGrid"></div>
               </div>
@@ -664,7 +654,7 @@
     </div>
 
     <script src="captionClient.js?v=20260922"></script>
-    <script src="/generation-copy.js?v=2"></script><script src="/clip-title.js?v=1"></script><script src="app.js?v=clip-cards-1"></script>
+    <script src="/generation-copy.js?v=2"></script><script src="/clip-title.js?v=1"></script><script src="app.js?v=studio-rows-1"></script>
     <script src="dropdowns.js?v=design-2"></script>
     <script src="hero.js?v=motion-2"></script>
   </body>
