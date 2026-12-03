@@ -102,9 +102,16 @@ body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
   padding: 0;
   border-radius: 50% !important;
   background: var(--cf-raised) !important;
-  color: #e54c4c !important;
-  font-size: 18px;
-  line-height: 1;
+  color: #fff !important;
+}
+
+:root body.home-page[data-cf-theme] .clip-card-progress #cancelGenerationBtn:disabled {
+  background: transparent !important;
+  border: 1px solid currentColor !important;
+  color: var(--cf-muted) !important;
+  cursor: default;
+  opacity: .75;
+  transform: none;
 }
 
 :root body.home-page[data-cf-theme] .clip-card-wrap #clearUrlBtn {
@@ -126,6 +133,9 @@ body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
 :root body.home-page[data-cf-theme] .clip-card-wrap .cf-search-input { padding-right: 84px !important; }
 
 #expectedOutputGridCol {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-height: 0;
   height: 100%;
   overflow: auto;
   scrollbar-width: none;
@@ -151,12 +161,30 @@ body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
 .hero-reference .clip-card-activity .clip-card-loading {
   height: 48px;
   justify-content: flex-start;
+  gap: clamp(2px, .5vw, 5px);
 }
 :root body.home-page[data-cf-theme] .clip-card-activity .clip-card-loading span {
+  flex: 1 1 6px;
+  max-width: 6px;
+  min-width: 0;
   height: 48px;
   background: linear-gradient(180deg, var(--progress-pink), var(--progress-purple)) !important;
 }
-.hero-reference:not([data-loading="true"]) .clip-card-activity .clip-card-loading { display: none; }
+:root body.home-page[data-cf-theme] .hero-reference:not([data-loading="true"]) .clip-card-loading {
+  visibility: visible;
+  pointer-events: none;
+}
+:root body.home-page[data-cf-theme] .hero-reference:not([data-loading="true"]) .clip-card-loading span {
+  height: 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--cf-muted);
+  opacity: .6;
+  background: transparent !important;
+  animation: none !important;
+  transform: none;
+}
+:root body.home-page[data-cf-theme] .hero-reference:not([data-loading="true"]) .clip-card-loading span:nth-child(even) { height: 24px; }
+:root body.home-page[data-cf-theme] .hero-reference:not([data-loading="true"]) .clip-card-loading span:nth-child(3n) { height: 34px; }
 
 :root body.home-page[data-cf-theme] .clip-card-progress #heroGenerationStage {
   color: var(--cf-muted);
@@ -249,12 +277,25 @@ body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
 @media (hover: hover) and (pointer: fine) {
   :root body[data-cf-theme] :is(input, textarea):hover:not(:focus) { --ui-field-angle: 250deg; }
 }
+:root body.home-page[data-cf-theme] #viewGenerate .clip-card-wrap {
+  padding: 10px !important;
+  justify-content: space-between;
+  gap: 4px;
+}
+:root body.home-page[data-cf-theme] .clip-card-wrap > :is(.clipflow-search, .clip-card-progress, .clip-card-generate-row) {
+  width: 100%;
+  margin: 0;
+}
+:root body.home-page[data-cf-theme] .clip-card-wrap > .clipflow-search { padding: 0; overflow: visible; }
 :root body.home-page[data-cf-theme] .clip-card-wrap .cf-search-main {
-  width: min(450px, 100%);
+  width: 100%;
   height: 56px !important;
   min-height: 56px !important;
+  overflow: visible;
 }
-:root body.home-page[data-cf-theme] .clip-card-wrap .cf-search-main > .cf-search-input {
+:root body.home-page[data-cf-theme] .clip-card-wrap .cf-search-main > #ytUrlInput {
+  width: 100% !important;
+  border-width: 5px !important;
   height: 56px !important;
   min-height: 56px !important;
 }
