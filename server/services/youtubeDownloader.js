@@ -19,6 +19,7 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const { spawn } = require("child_process");
+const { pipeline } = require("stream/promises");
 const axios = require("axios");
 const { fetchFromYouTubeInfo } = require("./youtubeInfoDownload");
 
@@ -495,6 +496,7 @@ async function streamRemoteVideoToFile(streamUrl, targetFilePath, options = {}) 
       });
     } catch (reqErr) {
       const status = reqErr.response?.status;
+      reqErr.response?.data?.destroy?.();
       if (status === 403) {
         throw new Error("HTTP_403_FORBIDDEN_IP_LOCK: Google Video CDN rejected stream due to IP mismatch.");
       }
@@ -519,34 +521,16 @@ async function streamRemoteVideoToFile(streamUrl, targetFilePath, options = {}) 
     throw new Error(`Failed to stream MP4: Server returned HTTP ${status}`);
   }
 
-  const writer = fs.createWriteStream(targetFilePath);
-
-  return new Promise((resolve, reject) => {
-    response.data.pipe(writer);
-
-    writer.on("finish", () => {
-      writer.close(() => {
-        if (!fs.existsSync(targetFilePath)) return reject(new Error("Target video file was not written to disk."));
-        const stat = fs.statSync(targetFilePath);
-        if (stat.size < 10000) {
-          cleanupFile(targetFilePath);
-          return reject(new Error(`Downloaded video file is too small or corrupt (${stat.size} bytes).`));
-        }
-        console.log(`[YouTube-Downloader] Download complete: ${(stat.size / (1024 * 1024)).toFixed(2)} MB written to ${path.basename(targetFilePath)}`);
-        resolve(targetFilePath);
-      });
-    });
-
-    writer.on("error", (err) => {
-      cleanupFile(targetFilePath);
-      reject(err);
-    });
-
-    response.data.on("error", (err) => {
-      cleanupFile(targetFilePath);
-      reject(err);
-    });
-  });
+  try {
+    await pipeline(response.data, fs.createWriteStream(targetFilePath));
+    const { size } = fs.statSync(targetFilePath);
+    if (size < 10000) throw new Error(`Downloaded video file is too small or corrupt (${size} bytes).`);
+    console.log(`[YouTube-Downloader] Download complete: ${(size / (1024 * 1024)).toFixed(2)} MB written to ${path.basename(targetFilePath)}`);
+    return targetFilePath;
+  } catch (error) {
+    cleanupFile(targetFilePath);
+    throw error;
+  }
 }
 
 // ── RapidAPI Providers ──────────────────────────────────────────────────────
@@ -809,7 +793,14 @@ async function downloadYouTubeSource(input) {
     try {
       console.log('[RapidAPI][YouTubeInfo] Preparing 720p MP4 source...');
       const fileUrl = await fetchFromYouTubeInfo(videoId, rapidApiKey);
-      await streamRemoteVideoToFile(fileUrl, targetPath);
+      try {
+        await streamRemoteVideoToFile(fileUrl, targetPath);
+      } catch (error) {
+        const transientCodes = ["ECONNABORTED", "ECONNRESET", "ETIMEDOUT", "ERR_STREAM_PREMATURE_CLOSE"];
+        if (!transientCodes.includes(error.code) && ![502, 503, 504].includes(error.response?.status)) throw error;
+        console.warn("[RapidAPI][YouTubeInfo] Temporary file transfer failure. Retrying the same download once.");
+        await streamRemoteVideoToFile(fileUrl, targetPath);
+      }
       const ffprobe = process.env.FFPROBE_PATH || getFfmpegPath().replace(/ffmpeg(\.exe)?$/, 'ffprobe$1');
       const result = await runCommand(ffprobe, ['-v', 'error', '-show_entries',
         'stream=codec_type', '-of', 'json', targetPath], { timeoutMs: 30000 });

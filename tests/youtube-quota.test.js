@@ -278,13 +278,18 @@ test('new provider source is probed for video and audio before use', async()=>{
     const h=loadService('youtubeDownloader',{require:name=>name==='./youtubeInfoDownload'
       ? {fetchFromYouTubeInfo:async()=> 'https://nora82.savenow.to/api/v2/download/test'} : realRequire(name)});
     h.fixture=fixture;
+    h.downloads=0;
     vm.runInContext(`
-      streamRemoteVideoToFile=async(url,dest)=>{fs.copyFileSync(fixture,dest);};
+      streamRemoteVideoToFile=async(url,dest)=>{
+        if (++downloads === 1) throw Object.assign(new Error("timeout"), {code:"ECONNABORTED"});
+        fs.copyFileSync(fixture,dest);
+      };
       fetchFromYtStream=async()=>{throw Error('unexpected fallback');};
       downloadViaYtDlp=async()=>{throw Error('unexpected local fallback');};
     `,h);
     const targetPath=path.join(dir,'source.mp4');
     assert.equal(await h.module.exports.downloadYouTubeSource({sourceUrl,targetPath,skipFast:true}),targetPath);
     assert.ok(fs.existsSync(targetPath));
+    assert.equal(h.downloads,2);
   } finally {fs.rmSync(dir,{recursive:true,force:true});}
 });
