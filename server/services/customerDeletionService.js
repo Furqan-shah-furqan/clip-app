@@ -15,6 +15,7 @@ async function deleteCustomer(userId){
  });
  const [resources,jobs,clips]=await Promise.all([prisma.customerResource.findMany({where:{userId}}),prisma.generationJob.findMany({where:{userId}}),prisma.clip.findMany({where:{userId}})]);
  const owned=values([resources,jobs,clips]);
+ await require("./storage/supabaseClipStorage").deleteOwnerClips(userId);
  const assets=new Set(owned.map(cloudAsset).filter(Boolean));
  if(assets.size){const {v2:cloudinary}=require('cloudinary');cloudinary.config({cloud_name:process.env.CLOUDINARY_CLOUD_NAME,api_key:process.env.CLOUDINARY_API_KEY,api_secret:process.env.CLOUDINARY_API_SECRET});for(const id of assets){const result=await cloudinary.uploader.destroy(id,{resource_type:'video',type:'authenticated',invalidate:true,timeout:15000});if(!['ok','not found'].includes(result.result))throw Error('Video cleanup failed. Retry account deletion.');}}
  for(const value of new Set(owned)){if(!path.isAbsolute(value))continue;const file=path.resolve(value);const allowed=['uploads','exports','captions','subtitles','renders','public/renders'].some(dir=>file.startsWith(path.resolve(rootDir,dir)+path.sep));if(allowed&&fs.existsSync(file)&&fs.lstatSync(file).isFile())fs.unlinkSync(file);}
