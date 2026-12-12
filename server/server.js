@@ -1239,8 +1239,10 @@ app.get("/api/files/download/:fileName", customerResources.guardFile, customerAu
     const rawParam = req.params.fileName ? decodeURIComponent(req.params.fileName) : "";
     const safeName = path.basename(rawParam);
     const foundPath = resolveVideoPath(safeName);
+    const canReadLocal = foundPath && (!customerAuth.enabled() ||
+      await customerResources.ownMedia(req.user.id, foundPath));
 
-    if (!foundPath) {
+    if (!canReadLocal) {
       const { openClip } = require("./services/storage/supabaseClipStorage");
       const controller = new AbortController();
       res.once("close", () => controller.abort());
@@ -1257,7 +1259,6 @@ app.get("/api/files/download/:fileName", customerResources.guardFile, customerAu
       return;
     }
 
-    if (customerAuth.enabled() && !await customerResources.ownMedia(req.user.id,foundPath)) return res.status(404).end();
     if (
       foundPath.toLowerCase().endsWith(".mp4") ||
       foundPath.toLowerCase().endsWith(".webm") ||
