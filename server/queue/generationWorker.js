@@ -220,6 +220,7 @@ const generationWorker = new Worker(
       }
       const result = await runSmartGeneration({
         generationJobId,
+        userId: dbJob.userId,
         payload,
         onProgress,
         onClipGenerated,

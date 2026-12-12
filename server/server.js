@@ -1241,7 +1241,20 @@ app.get("/api/files/download/:fileName", customerResources.guardFile, customerAu
     const foundPath = resolveVideoPath(safeName);
 
     if (!foundPath) {
-      return res.status(404).send("File not found");
+      const { openClip } = require("./services/storage/supabaseClipStorage");
+      const controller = new AbortController();
+      res.once("close", () => controller.abort());
+      const stored = req.user && await openClip(req.user.id, safeName, {
+        range: req.headers.range, signal: controller.signal,
+      });
+      if (!stored) return res.status(404).send("File not found");
+      res.status(stored.status);
+      res.set("Content-Type", "video/mp4");
+      for (const header of ["content-length", "content-range", "accept-ranges"]) {
+        if (stored.headers[header]) res.set(header, stored.headers[header]);
+      }
+      await require("node:stream/promises").pipeline(stored.data, res);
+      return;
     }
 
     if (customerAuth.enabled() && !await customerResources.ownMedia(req.user.id,foundPath)) return res.status(404).end();
@@ -1259,7 +1272,8 @@ app.get("/api/files/download/:fileName", customerResources.guardFile, customerAu
       }
     });
   } catch (error) {
-    console.error("FILE DOWNLOAD ERROR:", error);
+    if (req.aborted || res.destroyed || res.headersSent) return;
+    console.error("FILE DOWNLOAD ERROR:", error.message);
     return res.status(500).send("Could not open file");
   }
 }));

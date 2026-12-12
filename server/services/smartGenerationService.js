@@ -1,4 +1,5 @@
 const fs = require("fs");
+const supabaseClipStorage = require("./storage/supabaseClipStorage");
 const getClipTitleFromText = require("../../public/clip-title");
 const path = require("path");
 const axios = require("axios");
@@ -463,8 +464,35 @@ function buildSmartGeneratedClipPayload(result, suggestion, normalizedSourceType
  * Fully decoupled from Express request lifecycle.
  * Executes in isolated workspace and reports stage and progress updates.
  */
+async function persistGeneratedClip(result, { userId, generationJobId, index, onSaving }) {
+  if (userId && supabaseClipStorage.isConfigured()) {
+    try {
+      onSaving();
+      await supabaseClipStorage.uploadClip(userId, result.outputPath);
+      console.log(`[SmartGenerationService][Job ${generationJobId}] Stored clip ${index + 1} in Supabase.`);
+    } catch (error) {
+      console.warn(`[SmartGenerationService][Job ${generationJobId}] ${error.message}`);
+    }
+    return null;
+  }
+
+  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) return null;
+  try {
+    onSaving();
+    const { uploadVideoToCloudinary } = require("./storage/cloudinaryStorageService");
+    const cloud = await uploadVideoToCloudinary(result.outputPath, {
+      folder: `clipflow/jobs/${generationJobId}/clips`, publicId: `clip-${index}`, timeoutMs: 15000,
+    });
+    return cloud.secureUrl;
+  } catch (error) {
+    console.warn(`[SmartGenerationService][Job ${generationJobId}] Cloudinary clip upload warning:`, error.message);
+    return null;
+  }
+}
+
 async function runSmartGeneration({
   generationJobId,
+  userId,
   payload,
   onProgress = () => {},
   onClipGenerated = async () => {},
@@ -733,23 +761,10 @@ async function runSmartGeneration({
           }
         }
 
-        // Production storage persistence (Render cross-container support)
-        let storageUrl = null;
-        if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
-          try {
-            onProgress(progressPercent, `Saving clip ${i + 1} to cloud storage...`);
-            const { uploadVideoToCloudinary } = require("./storage/cloudinaryStorageService");
-            const cloudRes = await uploadVideoToCloudinary(result.outputPath, {
-              folder: `clipflow/jobs/${generationJobId}/clips`,
-              publicId: `clip-${i}`,
-              timeoutMs: 15000,
-            });
-            storageUrl = cloudRes.secureUrl;
-            console.log(`[SmartGenerationService][Job ${generationJobId}] Uploaded clip ${i + 1} to Cloudinary: ${storageUrl}`);
-          } catch (cloudErr) {
-            console.warn(`[SmartGenerationService][Job ${generationJobId}] Cloudinary clip upload warning:`, cloudErr.message);
-          }
-        }
+        const storageUrl = await persistGeneratedClip(result, {
+          userId, generationJobId, index: i,
+          onSaving: () => onProgress(progressPercent, `Saving clip ${i + 1} to cloud storage...`),
+        });
 
         const clipCaptions = Array.isArray(transcriptSegments) && transcriptSegments.length
           ? transcriptSegments
@@ -884,23 +899,10 @@ async function runSmartGeneration({
           }
         }
 
-        // Production storage persistence (Render cross-container support)
-        let storageUrl = null;
-        if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
-          try {
-            onProgress(progressPercent, `Saving clip ${i + 1} to cloud storage...`);
-            const { uploadVideoToCloudinary } = require("./storage/cloudinaryStorageService");
-            const cloudRes = await uploadVideoToCloudinary(result.outputPath, {
-              folder: `clipflow/jobs/${generationJobId}/clips`,
-              publicId: `clip-${i}`,
-              timeoutMs: 15000,
-            });
-            storageUrl = cloudRes.secureUrl;
-            console.log(`[SmartGenerationService][Job ${generationJobId}] Uploaded clip ${i + 1} to Cloudinary: ${storageUrl}`);
-          } catch (cloudErr) {
-            console.warn(`[SmartGenerationService][Job ${generationJobId}] Cloudinary clip upload warning:`, cloudErr.message);
-          }
-        }
+        const storageUrl = await persistGeneratedClip(result, {
+          userId, generationJobId, index: i,
+          onSaving: () => onProgress(progressPercent, `Saving clip ${i + 1} to cloud storage...`),
+        });
 
         const localClipCaptions = Array.isArray(transcriptSegments) && transcriptSegments.length
           ? transcriptSegments
