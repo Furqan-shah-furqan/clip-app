@@ -2,6 +2,9 @@ const {enabled: customerMode} = require("../middleware/customerAuth");
 const express = require("express");
 const path = require("path");
 const fs = require("fs");
+const os = require("os");
+const { pipeline } = require("node:stream/promises");
+const { openClip } = require("../services/storage/supabaseClipStorage");
 const crypto = require("crypto");
 const { spawn } = require("child_process");
 const {
@@ -437,11 +440,15 @@ router.post(["/transcribe", "/api/transcribe"], async (req, res) => {
   }
 });
 
-async function resolveBurnVideo(clip = {}, videoUrl = "") {
-  const candidates = [
+function burnVideoCandidates(clip, videoUrl) {
+  return [
     clip?.outputPath, clip?.filePath, clip?.localPath,
     videoUrl, clip?.storageUrl, clip?.previewUrl, clip?.downloadUrl,
   ].filter(value => typeof value === "string" && value.trim());
+}
+
+async function resolveBurnVideo(clip, videoUrl) {
+  const candidates = burnVideoCandidates(clip, videoUrl);
   for (const candidate of candidates) {
     const localPath = resolveInputVideo(candidate);
     if (localPath) return localPath;
@@ -450,31 +457,41 @@ async function resolveBurnVideo(clip = {}, videoUrl = "") {
   return remoteUrl ? restoreCaptionSource(remoteUrl) : null;
 }
 
-async function renderCaptionedClip({ clip, videoUrl, segments, style }) {
-    const resolvedPath = await resolveBurnVideo(clip, videoUrl);
-    if (!resolvedPath) throw new Error("Clip is missing locally and no video URL from the configured Cloudinary account is available.");
-    console.log("BURN STYLE fontSize:", style?.fontSize, "animStyle:", style?.animationStyle || style?.sourceAnimationStyle);
-    console.log("BURN START:", resolvedPath, "segments:", segments.length);
-    ensureDir(exportsDir);
+async function renderCaptionedClip({ clip, videoUrl, segments, style, userId }) {
+  let sourceDir;
+  try {
+    let inputPath = await resolveBurnVideo(clip, videoUrl);
+    if (!inputPath && userId) {
+      const names = new Set(burnVideoCandidates(clip, videoUrl).map(safeBaseName));
+      for (const name of names) {
+        if (!name.startsWith("smart_clip_")) continue;
+        const signal = AbortSignal.timeout(60000);
+        const stored = await openClip(userId, name, { signal });
+        if (!stored) continue;
+        try {
+          sourceDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "clipflow-caption-"));
+          inputPath = path.join(sourceDir, name);
+          await pipeline(stored.data, fs.createWriteStream(inputPath), { signal });
+        } finally {
+          stored.data.destroy();
+        }
+        break;
+      }
+    }
+    if (!inputPath) throw new Error("Source video for this caption export is unavailable.");
 
-    const result = await burnSubtitles({
-      inputPath: resolvedPath,
-      segments,
-      style: style || {},
-    });
-
-    const downloadUrl = `/api/files/download/${result.fileName}`;
-    const directUrl = `/exports/${result.fileName}`;
-
-    console.log("BURN DONE:", result.fileName);
+    const result = await burnSubtitles({ inputPath, segments, style });
     return {
       success: true,
       fileName: result.fileName,
       outputPath: result.outputPath,
-      downloadUrl,
-      directUrl,
+      downloadUrl: `/api/files/download/${result.fileName}`,
+      directUrl: `/exports/${result.fileName}`,
       renderer: "ass-burn",
     };
+  } finally {
+    if (sourceDir) await fs.promises.rm(sourceDir, { recursive: true, force: true });
+  }
 }
 
 const burnJobs = createCaptionJobQueue({
@@ -489,12 +506,13 @@ router.post("/burn", async (req, res) => {
     if (!Array.isArray(segments) || !segments.length) {
       return res.status(400).json({ error: "No caption segments provided" });
     }
+    const input = { clip, videoUrl, segments, style, userId: req.user?.id };
     if (runInBackground === true) {
-      const job = burnJobs.start({ clip, videoUrl, segments, style });
+      const job = burnJobs.start(input);
       res.set("Cache-Control", "no-store");
       return res.status(202).json({ jobId: job.id, status: job.status });
     }
-    return res.json(await renderCaptionedClip({ clip, videoUrl, segments, style }));
+    return res.json(await renderCaptionedClip(input));
   } catch (error) {
     console.error("CAPTION BURN ERROR:", error);
     return res.status(error.statusCode || 500).json({ error: "Caption burn failed", details: error.message });

@@ -322,3 +322,44 @@ test('a single moment on a long replay uses a verified hosted snippet and retain
     session.dispose();
   }
 });
+
+test('one and two facecam exports use the phone preview positions and aspect ratio', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'facecam-export-'));
+  const { smartGenerateClip } = require('../server/services/smartClipService');
+  const source = path.join(dir, 'source.mp4');
+  const run = (command, args) => {
+    const result = spawnSync(command, args);
+    assert.equal(result.status, 0, String(result.stderr));
+    return result.stdout;
+  };
+  try {
+    run('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=blue:s=480x270:r=10:d=2',
+      '-vf', 'drawbox=x=0:y=0:w=120:h=120:color=red:t=fill,drawbox=x=360:y=0:w=120:h=120:color=lime:t=fill',
+      '-c:v', 'libx264', '-threads', '1', source]);
+    const main = { x: .25, y: 0, width: .5, height: 1 };
+    const inset = { x: 0, y: 0, width: .25, height: 4 / 9 };
+    const inset2 = { ...inset, x: .75, position: { x: .1, y: .4 } };
+    for (const second of [null, inset2]) {
+      const { outputPath } = await smartGenerateClip({ inputPath: source, startTime: 0, endTime: 1,
+        aspectRatio: '9:16', outputDir: dir, dualView: { main, inset, inset2: second } });
+      const size = JSON.parse(run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',
+        'stream=width,height', '-of', 'json', outputPath]).toString()).streams[0];
+      const frame = run('ffmpeg', ['-v', 'error', '-i', outputPath, '-vf', 'scale=360:640',
+        '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']);
+      assert.equal(size.width * 16, size.height * 9);
+      const color = (x, y) => {
+        const rgb = frame.subarray((y * 360 + x) * 3, (y * 360 + x) * 3 + 3);
+        return ['red', 'green', 'blue'][rgb.indexOf(Math.max(...rgb))];
+      };
+      assert.equal(color(230, 16), 'blue');
+      assert.equal(color(230, 20), 'red');
+      assert.equal(color(340, 20), 'red');
+      assert.equal(color(345, 20), 'blue');
+      assert.equal(color(280, 136), 'blue');
+      assert.equal(color(40, 260), second ? 'green' : 'blue');
+      assert.equal(color(34, 260), 'blue');
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

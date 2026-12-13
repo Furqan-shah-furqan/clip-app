@@ -450,7 +450,7 @@ let activeCropPointerId = null;
 let editorYouTubeFrame = null;
 let editorYouTubePlayers = [];
 let editorYouTubeSourcePlayer = null;
-let editorYouTubePreviewReady = 0;
+let editorYouTubePreviewReady = false;
 let editorYouTubeSyncTimer = null;
 let editorPreviewTimer = null;
 let editorPreviewImage = null;
@@ -2240,7 +2240,7 @@ function drawEditorPreview() {
   const width = editorPreviewCanvas.width, height = editorPreviewCanvas.height;
   context.fillStyle = "#121313";
   context.fillRect(0, 0, width, height);
-  const videoReady = heroMediaVideo && heroMediaVideo.readyState >= 2 && heroMediaVideo.videoWidth;
+  const videoReady = editorSourceType !== "youtube" && heroMediaVideo?.readyState >= 2 && heroMediaVideo.videoWidth;
   const imageReady = editorPreviewImage && editorPreviewImage.complete && editorPreviewImage.naturalWidth;
   const source = videoReady ? heroMediaVideo : imageReady ? editorPreviewImage : null;
   if (!source) {
@@ -2343,25 +2343,32 @@ function positionYouTubePreviewCrops() {
 
 function syncYouTubePreviewPlayers() {
   if (!editorYouTubeSourcePlayer?.cfReady || !editorYouTubePlayers.length) return;
-  const YT = window.YT;
-  const sourceState = editorYouTubeSourcePlayer.getPlayerState?.();
-  const time = editorYouTubeSourcePlayer.getCurrentTime?.() || 0;
-  if (sourceState === YT?.PlayerState?.PLAYING) {
-    editorYouTubePlayers.forEach((player) => {
-      if (!player?.cfReady || !player?.playVideo) return;
-      const drift = Math.abs((player.getCurrentTime?.() || 0) - time);
-      if (drift > 1.5 && Date.now() - (player.cfLastSeek || 0) > 3000) { player.seekTo(time, true); player.cfLastSeek = Date.now(); }
-      player.mute();
-      if (player.getPlayerState?.() !== YT?.PlayerState?.PLAYING) player.playVideo();
-    });
-  } else {
-    editorYouTubePlayers.forEach((player) => {
-      if (!player?.cfReady || !player?.pauseVideo) return;
-      const drift = Math.abs((player.getCurrentTime?.() || 0) - time);
-      if (drift > 0.3 && player.seekTo && sourceState !== YT?.PlayerState?.BUFFERING) player.seekTo(time, true);
-      player.pauseVideo();
-    });
-  }
+  const { PLAYING, BUFFERING, UNSTARTED, CUED } = window.YT.PlayerState;
+  const source = editorYouTubeSourcePlayer;
+  const sourceState = source.getPlayerState();
+  const time = source.getCurrentTime();
+  if (!Number.isFinite(time)) return;
+  const rate = source.getPlaybackRate();
+  const now = performance.now();
+  editorYouTubePlayers.forEach((player, index) => {
+    if (!player.cfReady) return;
+    const name = index === 1 ? "inset" : "inset2";
+    const active = index === 0 || (dualViewEnabled.checked && validEditorCrop(dualCropRegions[name]));
+    const playerState = player.getPlayerState();
+    const playing = sourceState === PLAYING && active;
+    if (!playing && (playerState === PLAYING || playerState === BUFFERING)) player.pauseVideo();
+    if (!active || sourceState === BUFFERING || sourceState === UNSTARTED || sourceState === CUED) return;
+    if (playing && player.cfSourceRate !== rate) {
+      player.setPlaybackRate(rate);
+      player.cfSourceRate = rate;
+    }
+    const drift = Math.abs(player.getCurrentTime() - time);
+    if (drift > (playing ? 0.65 : 0.3) && now - (player.cfLastSeek ?? -Infinity) > 850) {
+      player.seekTo(time, true);
+      player.cfLastSeek = now;
+    }
+    if (playing && playerState !== PLAYING && playerState !== BUFFERING) player.playVideo();
+  });
 }
 
 function updateEditorPlayButton() {
@@ -2378,16 +2385,19 @@ function updateEditorPlayButton() {
 function destroyYouTubeEditorPlayers() {
   if (editorYouTubeSyncTimer) clearInterval(editorYouTubeSyncTimer);
   editorYouTubeSyncTimer = null;
-  for (const player of editorYouTubePlayers) { try { player.destroy(); } catch {} }
-  if (editorYouTubeSourcePlayer) { try { editorYouTubeSourcePlayer.destroy(); } catch {} }
+  const players = [...editorYouTubePlayers, editorYouTubeSourcePlayer];
   editorYouTubePlayers = [];
   editorYouTubeSourcePlayer = null;
-  editorYouTubePreviewReady = 0;
+  for (const player of players) { try { player?.destroy(); } catch {} }
+  editorYouTubePreviewReady = false;
 }
 
 async function mountYouTubeEditor(videoId) {
   destroyYouTubeEditorPlayers();
-  editorYouTubeFrame = createYouTubeIframe(videoId, "clipEditorSourcePlayer", true);
+  const sourceFrame = createYouTubeIframe(videoId, "clipEditorSourcePlayer", true);
+  editorYouTubeFrame?.remove();
+  editorYouTubeFrame = sourceFrame;
+  const isCurrent = () => clipEditorDialog.open && editorYouTubeFrame === sourceFrame;
   dualCropStage.insertBefore(editorYouTubeFrame, dualCropOverlay);
   dualCropStage.style.aspectRatio = "16 / 9";
   updateEditorSourceSize(16, 9);
@@ -2399,9 +2409,13 @@ async function mountYouTubeEditor(videoId) {
   if (clipEditorPreviewNote) clipEditorPreviewNote.textContent = "Phone preview follows the YouTube player as it plays.";
   try {
     const YT = await loadYouTubeIframeApi();
-    if (!clipEditorDialog.open) return;
+    if (!isCurrent()) return;
     editorYouTubeSourcePlayer = new YT.Player(editorYouTubeFrame, {
-      events: { onReady: event => { event.target.cfReady = true; syncYouTubePreviewPlayers(); }, onStateChange: () => { syncYouTubePreviewPlayers(); updateEditorPlayButton(); } },
+      events: {
+        onReady: event => { if (isCurrent()) { event.target.cfReady = true; syncYouTubePreviewPlayers(); } },
+        onStateChange: () => { if (isCurrent()) { syncYouTubePreviewPlayers(); updateEditorPlayButton(); } },
+        onPlaybackRateChange: () => { if (isCurrent()) syncYouTubePreviewPlayers(); },
+      },
     });
     const mainFrame = document.createElement("div");
     const insetFrame = document.createElement("div");
@@ -2412,30 +2426,41 @@ async function mountYouTubeEditor(videoId) {
     insetFrame.id = "clipEditorPreviewInsetPlayer";
     editorYoutubeMain.replaceChildren(mainFrame);
     editorYoutubeInset.replaceChildren(insetFrame);
-    const playerOptions = { host: "https://www.youtube-nocookie.com", width: "1280", height: "720", videoId, playerVars: { origin: window.location.origin, autoplay: 1, mute: 1, controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3 }, events: {
+    const playerOptions = { host: "https://www.youtube-nocookie.com", width: "1280", height: "720", videoId, playerVars: { origin: window.location.origin, autoplay: 0, mute: 1, controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3 }, events: {
       onReady: (event) => {
+        if (!isCurrent()) return;
         event.target.cfReady = true;
         event.target.mute();
         try { event.target.getIframe().allow = "autoplay; encrypted-media; picture-in-picture"; } catch {}
         try { event.target.unloadModule("captions"); event.target.setOption("captions", "track", {}); } catch {}
-        editorYouTubePreviewReady += 1;
-        if (event.target.getIframe().id === "clipEditorPreviewMainPlayer") {
-          editorYoutubeComposition.hidden = false;
-          editorPreviewCanvas.hidden = true;
-          positionYouTubePreviewCrops();
-          syncYouTubePreviewPlayers();
-        }
+        syncYouTubePreviewPlayers();
       },
-      onAutoplayBlocked: () => showClipEditorError("Your browser blocked phone preview playback. Allow autoplay for this site and reopen the editor."),
-      onError: () => showClipEditorError("YouTube could not play the phone preview. Reopen the editor or upload the video to preview it directly."),
+      onStateChange: ({ target, data }) => {
+        if (!isCurrent() || target !== editorYouTubePlayers[0] || data !== YT.PlayerState.PLAYING) return;
+        editorYouTubePreviewReady = true;
+        renderDualCropRegions();
+      },
+      onAutoplayBlocked: ({ target }) => {
+        if (isCurrent() && target === editorYouTubePlayers[0]) showClipEditorError("Your browser blocked phone preview playback. Allow autoplay for this site and reopen the editor.");
+      },
+      onError: ({ target }) => {
+        if (!isCurrent()) return;
+        target.cfReady = false;
+        if (target === editorYouTubePlayers[0]) {
+          editorYouTubePreviewReady = false;
+          renderDualCropRegions();
+        }
+        showClipEditorError("YouTube could not play the phone preview. Reopen the editor or upload the video to preview it directly.");
+      },
     } };
     editorYouTubePlayers = [
       new YT.Player(mainFrame, playerOptions),
       new YT.Player(insetFrame, playerOptions),
       new YT.Player(insetFrame2, playerOptions),
     ];
-    editorYouTubeSyncTimer = setInterval(syncYouTubePreviewPlayers, 750);
+    editorYouTubeSyncTimer = setInterval(syncYouTubePreviewPlayers, 300);
   } catch (error) {
+    if (!isCurrent()) return;
     console.warn("YouTube live crop preview unavailable; showing its thumbnail instead:", error.message);
     if (clipEditorPreviewNote) clipEditorPreviewNote.textContent = "The crop layout is previewed from the thumbnail; generated clips use the selected video frames.";
     drawEditorPreview();
@@ -2505,7 +2530,11 @@ function openClipEditor() {
     drawEditorPreview();
     positionYouTubePreviewCrops();
   }, 50);
-  requestAnimationFrame(() => { updateEditorSourceSize(heroMediaVideo.videoWidth || 16, heroMediaVideo.videoHeight || 9); renderDualCropRegions(); });
+  requestAnimationFrame(() => {
+    if (!clipEditorDialog.open) return;
+    if (!isYoutube) updateEditorSourceSize(heroMediaVideo.videoWidth || 16, heroMediaVideo.videoHeight || 9);
+    renderDualCropRegions();
+  });
 }
 
 function closeClipEditor() {
