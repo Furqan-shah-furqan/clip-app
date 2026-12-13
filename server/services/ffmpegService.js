@@ -1,7 +1,10 @@
 const ffmpeg = require('fluent-ffmpeg');
 const path = require('path');
 const fs = require('fs');
-const { spawn } = require('child_process');
+const { execFile, spawn } = require('child_process');
+const { randomUUID } = require('crypto');
+const { promisify } = require('util');
+const { getPrimaryPythonPath } = require('../utils/pythonRuntime');
 const os = require('os');
 const { exportsDir } = require('../utils/paths');
 
@@ -564,56 +567,55 @@ function buildDrawtextFilters(segments, style = {}) {
   });
 }
 
-function burnSubtitles({ inputPath, segments, style }) {
-  return new Promise((resolve, reject) => {
-    if (!segments || !segments.length) return reject(new Error('No segments'));
+async function burnSubtitles({ inputPath, segments, style }) {
+  if (!segments?.length) throw new Error('No segments');
+  ensureDir(exportsDir);
 
-    ensureDir(exportsDir);
+  const id = randomUUID();
+  const fileName = `captioned_${id}.mp4`;
+  const outputPath = path.join(exportsDir, fileName);
+  const assPath = path.join(exportsDir, `subs_${id}.ass`);
+  const maskPath = path.join(exportsDir, `mask_${id}.mkv`);
+  const assFilter = `ass='${escapeFilterPath(assPath)}':fontsdir='${escapeFilterPath(captionFontsDir)}'`;
+  const ffmpegBin = process.env.FFMPEG_PATH || (fs.existsSync(localBinFfmpeg) ? localBinFfmpeg : 'ffmpeg');
+  const args = ['-v', 'error', '-y', '-i', inputPath];
+  const behindPerson = style?.behindPerson === true;
 
-    const fileName = `captioned_${Date.now()}.mp4`;
-    const outputPath = path.join(exportsDir, fileName);
-
-    // Write ASS next to output — exportsDir has no spaces, avoids os.tmpdir() space issue
-    const assPath = path.join(exportsDir, `subs_${Date.now()}.ass`);
-    const assContent = buildAssContent(segments, style || {});
-    fs.writeFileSync(assPath, assContent, 'utf8');
-
-    // escapeFilterPath: backslashes → forward slashes + escape drive colon (E: → E\:)
-    const safeAssPath = escapeFilterPath(assPath);
-    const safeOutput = outputPath.replace(/\\/g, '/');
-
-    const ffmpegBin = process.env.FFMPEG_PATH || (fs.existsSync(localBinFfmpeg) ? localBinFfmpeg : 'ffmpeg');
-    const proc = spawn(ffmpegBin, [
-      '-y',
-      '-i', inputPath,
-      '-vf', `ass='${safeAssPath}':fontsdir='${escapeFilterPath(captionFontsDir)}'`,
-      '-c:v', 'libx264',
-      '-preset', 'veryfast',
-      '-threads', '2',
-      '-crf', '18',
-      '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac',
-      '-movflags', '+faststart',
-      safeOutput,
-    ], { windowsHide: true });
-
-    let stderr = '';
-    proc.stderr.on('data', (d) => { stderr = (stderr + d.toString()).slice(-16000); });
-
-    proc.on('error', (err) => {
-      try { fs.unlinkSync(assPath); } catch {}
-      reject(err);
-    });
-
-    proc.on('close', (code) => {
-      try { fs.unlinkSync(assPath); } catch {}
-      if (code === 0 && fs.existsSync(outputPath)) {
-        resolve({ fileName, outputPath });
-      } else {
-        reject(new Error(`FFmpeg burn failed: ${stderr.slice(-600)}`));
+  try {
+    await fs.promises.writeFile(assPath, buildAssContent(segments, style || {}), 'utf8');
+    if (behindPerson) {
+      const script = path.resolve(__dirname, '../../python/caption_person_mask.py');
+      const model = process.env.CAPTION_SEGMENTATION_MODEL || path.resolve(__dirname, '../../.models/selfie_landscape.tflite');
+      try {
+        await promisify(execFile)(getPrimaryPythonPath(), [script, ffmpegBin, inputPath, model, maskPath], {
+          timeout: 8 * 60 * 1000, windowsHide: true,
+        });
+      } catch (error) {
+        console.error('[Captions] Person segmentation failed:', error.stderr || error.message);
+        throw new Error('Could not separate the person from the video for this caption export.');
       }
-    });
-  });
+      const filters = [
+        '[0:v]split[base][original]',
+        `[base]${assFilter}[captioned]`,
+        '[1:v][original]scale2ref[mask][foreground]',
+        '[foreground][mask]alphamerge[person]',
+        '[captioned][person]overlay[v]',
+      ];
+      args.push('-i', maskPath, '-filter_complex_threads', '1', '-filter_complex', filters.join(';'), '-map', '[v]', '-map', '0:a?');
+    } else {
+      args.push('-vf', assFilter);
+    }
+    args.push('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '2', '-crf', '18',
+      '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', outputPath);
+    await promisify(execFile)(ffmpegBin, args, { timeout: 5 * 60 * 1000, windowsHide: true });
+    return { fileName, outputPath };
+  } catch (error) {
+    await fs.promises.rm(outputPath, { force: true });
+    if (error.stderr) throw new Error(`FFmpeg burn failed: ${error.stderr.slice(-600)}`);
+    throw error;
+  } finally {
+    await Promise.all([assPath, maskPath].map(file => fs.promises.rm(file, { force: true })));
+  }
 }
 
 function suggestMoments() {

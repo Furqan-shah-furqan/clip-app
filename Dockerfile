@@ -42,6 +42,10 @@ RUN python3 -m venv /app/.venv \
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHON_PATH="/app/.venv/bin/python"
 
+RUN mkdir -p /app/.models \
+    && curl -fsSL --retry 3 --max-time 60 https://storage.googleapis.com/mediapipe-assets/selfie_segmentation_landscape.tflite -o /app/.models/selfie_landscape.tflite \
+    && echo "a77d03f4659b9f6b6c1f5106947bf40e99d7655094b6527f214ea7d451106edd  /app/.models/selfie_landscape.tflite" | sha256sum -c -
+
 # 4. Pre-download default Whisper AI model to container cache to eliminate runtime cold-start
 RUN /app/.venv/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('tiny', device='cpu', compute_type='int8', cpu_threads=1)"
 
