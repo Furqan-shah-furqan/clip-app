@@ -1,6 +1,7 @@
-const {enabled,createOwnedGenerationJob} = require("../middleware/customerAuth");
+const {enabled,createOwnedGenerationJob,asyncHandler,lockCustomer} = require("../middleware/customerAuth");
 const { queueFailure } = require("../queue/redisBudget");
 const express = require("express");
+const { randomUUID } = require("node:crypto");
 const axios = require("axios");
 const multer = require("multer");
 const fs = require("fs");
@@ -68,13 +69,14 @@ const upload = multer({
 
 const THIRTY_ONE_DAYS_MS = 31 * 24 * 60 * 60 * 1000;
 
-function readProjects() {
+function readProjects({ keepSaved = false } = {}) {
   try {
     if (!fs.existsSync(projectsFile)) return [];
     const raw = fs.readFileSync(projectsFile, "utf8");
     const data = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(data)) return [];
 
+    if (keepSaved) return data;
     const now = Date.now();
     const fresh = data.filter((project) => {
       const dateVal = project.updatedAt || project.createdAt;
@@ -690,85 +692,171 @@ router.post("/generate", async (req, res) => {
 });
 
 
-router.get("/projects", (req, res) => {
-  const projects = readProjects()
-    .filter(p => !enabled() || p.userId === req.user.id)
-    .map((project) => ({
-      id: project.id,
-      title: project.title || project.originalName || project.name || "Untitled Project",
-      source: project.source || project.sourceType || "unknown",
-      thumbnail: project.thumbnail || project.uploadedProject?.thumbnail || "",
-      videoId: project.videoId || project.uploadedProject?.videoId || "",
-      duration: project.duration || project.uploadedProject?.duration || 0,
-      clipCount: Array.isArray(project.clips) ? project.clips.length : 0,
-      createdAt: project.createdAt,
-      updatedAt: project.updatedAt || project.createdAt,
-    }))
-    .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+function projectSnapshot(row) {
+  return {
+    ...row.snapshot,
+    id: row.id,
+    userId: row.userId,
+    durable: true,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
 
-  res.json({ success: true, projects });
-});
+async function importLegacyProjects(userId) {
+  const legacy = readProjects({ keepSaved: true })
+    .filter(project => project.userId === userId && project.id);
+  if (!legacy.length) return;
+  const validDate = value => {
+    const date = new Date(value || Date.now());
+    return Number.isFinite(date.getTime()) ? date : new Date();
+  };
+  await prisma.savedProject.createMany({
+    data: legacy.map(project => ({
+      userId, id: String(project.id), snapshot: project,
+      createdAt: validDate(project.createdAt),
+      updatedAt: validDate(project.updatedAt || project.createdAt),
+    })),
+    skipDuplicates: true,
+  });
+}
 
-router.get("/projects/:id", (req, res) => {
-  const project = readProjects().find((item) => String(item.id) === String(req.params.id) && (!enabled() || item.userId === req.user.id));
+router.get("/projects", asyncHandler(async (req, res) => {
+  let projects;
+  if (enabled()) {
+    await importLegacyProjects(req.user.id);
+    const rows = await prisma.savedProject.findMany({
+      where: { userId: req.user.id, deletedAt: null },
+      orderBy: { updatedAt: "desc" },
+    });
+    projects = rows.map(projectSnapshot);
+  } else {
+    projects = readProjects();
+  }
+
+  const summaries = projects.map(project => ({
+    id: project.id,
+    title: project.title || project.originalName || project.name || "Untitled Project",
+    source: project.source || project.sourceType || "unknown",
+    thumbnail: project.thumbnail || project.uploadedProject?.thumbnail || "",
+    videoId: project.videoId || project.uploadedProject?.videoId || "",
+    duration: project.duration || project.uploadedProject?.duration || 0,
+    clipCount: Array.isArray(project.clips) ? project.clips.length : 0,
+    createdAt: project.createdAt,
+    updatedAt: project.updatedAt || project.createdAt,
+    durable: project.durable === true,
+  })).sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+
+  res.json({ success: true, projects: summaries });
+}));
+
+router.get("/projects/:id", asyncHandler(async (req, res) => {
+  let project;
+  if (enabled()) {
+    await importLegacyProjects(req.user.id);
+    const row = await prisma.savedProject.findFirst({
+      where: { userId: req.user.id, id: req.params.id, deletedAt: null },
+    });
+    if (row) project = projectSnapshot(row);
+  } else {
+    project = readProjects().find(item => String(item.id) === req.params.id);
+  }
   if (!project) return res.status(404).json({ error: "Project not found" });
   res.json({ success: true, project });
-});
+}));
 
-router.post("/projects/save", (req, res) => {
-  try {
-    const {
-      id,
-      title,
-      uploadedProject,
-      clips,
-      clipCaptions,
-      captionStyle,
-      videoDurationSeconds,
-      selectedDuration,
-    } = req.body || {};
-
-    if (!uploadedProject && !Array.isArray(clips)) {
-      return res.status(400).json({ error: "Nothing to save" });
-    }
-
-    const baseTitle =
-      title ||
-      uploadedProject?.originalName ||
-      uploadedProject?.title ||
-      `Clip Project ${new Date().toLocaleDateString()}`;
-
-    const existing = readProjects().find(p => String(p.id) === String(id));
-    if (enabled() && existing && existing.userId !== req.user.id) return res.status(404).json({error:"Project not found"});
-    const saved = upsertProject({
-      userId: enabled() ? req.user.id : undefined,
-      id,
-      title: baseTitle,
-      source: uploadedProject?.source || uploadedProject?.sourceType || "unknown",
-      uploadedProject: uploadedProject || null,
-      clips: Array.isArray(clips) ? clips : [],
-      clipCaptions: clipCaptions || {},
-      captionStyle: captionStyle || {},
-      videoDurationSeconds: Number(videoDurationSeconds || uploadedProject?.duration || 0),
-      selectedDuration: Number(selectedDuration || 30),
-      thumbnail: uploadedProject?.thumbnail || "",
-      videoId: uploadedProject?.videoId || "",
-      duration: Number(uploadedProject?.duration || videoDurationSeconds || 0),
-    });
-
-    res.json({ success: true, project: saved });
-  } catch (error) {
-    console.error("SAVE PROJECT ERROR:", error);
-    res.status(500).json({ error: "Project save failed", details: error.message });
+router.post("/projects/save", asyncHandler(async (req, res) => {
+  const {
+    id, title, uploadedProject, clips, clipCaptions, captionStyle,
+    videoDurationSeconds, selectedDuration,
+  } = req.body || {};
+  if (!uploadedProject && !Array.isArray(clips)) {
+    return res.status(400).json({ error: "Nothing to save" });
   }
-});
+  if (id != null && (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,100}$/.test(id))) {
+    return res.status(400).json({ error: "Invalid project ID" });
+  }
 
-router.delete("/projects/:id", (req, res) => {
+  const snapshot = {
+    title: title || uploadedProject?.originalName || uploadedProject?.title ||
+      `Clip Project ${new Date().toLocaleDateString()}`,
+    source: uploadedProject?.source || uploadedProject?.sourceType || "unknown",
+    uploadedProject: uploadedProject || null,
+    clips: Array.isArray(clips) ? clips : [],
+    clipCaptions: clipCaptions || {},
+    captionStyle: captionStyle || {},
+    videoDurationSeconds: Number(videoDurationSeconds || uploadedProject?.duration || 0),
+    selectedDuration: Number(selectedDuration || 30),
+    thumbnail: uploadedProject?.thumbnail || "",
+    videoId: uploadedProject?.videoId || "",
+    duration: Number(videoDurationSeconds || uploadedProject?.duration || 0),
+  };
+
+  if (!enabled()) return res.json({ success: true, project: upsertProject({ ...snapshot, id }) });
+
+  const userId = req.user.id;
+  const projectId = id || randomUUID();
+  await importLegacyProjects(userId);
+  const row = await prisma.$transaction(async tx => {
+    if ((await lockCustomer(tx, userId)).deletionRequestedAt) return null;
+    const where = { userId_id: { userId, id: projectId } };
+    const current = await tx.savedProject.findUnique({ where });
+    if (current?.deletedAt) return null;
+    return tx.savedProject.upsert({
+      where,
+      create: { userId, id: projectId, snapshot },
+      update: { snapshot },
+    });
+  });
+  if (!row) return res.status(404).json({ error: "Project not found" });
+  res.json({ success: true, project: projectSnapshot(row) });
+}));
+
+router.patch("/projects/:id/captions", asyncHandler(async (req, res) => {
+  if (!enabled()) return res.status(404).end();
+  const { index, fileName, captions, captionStyle } = req.body || {};
+  if (!Number.isInteger(index) || index < 0 || typeof fileName !== "string" ||
+      !Array.isArray(captions) || !captionStyle || typeof captionStyle !== "object" ||
+      Array.isArray(captionStyle)) {
+    return res.status(400).json({ error: "Invalid caption edits" });
+  }
+  const userId = req.user.id;
+  const updated = await prisma.$transaction(async tx => {
+    if ((await lockCustomer(tx, userId)).deletionRequestedAt) return null;
+    const where = { userId_id: { userId, id: req.params.id } };
+    const row = await tx.savedProject.findUnique({ where });
+    if (!row || row.deletedAt || row.snapshot.clips?.[index]?.fileName !== fileName) return null;
+    return tx.savedProject.update({
+      where,
+      data: { snapshot: {
+        ...row.snapshot,
+        clipCaptions: { ...row.snapshot.clipCaptions, [index]: captions },
+        captionStyle,
+      } },
+    });
+  });
+  if (!updated) return res.status(404).json({ error: "Project or clip not found" });
+  res.json({ success: true });
+}));
+
+router.delete("/projects/:id", asyncHandler(async (req, res) => {
+  if (enabled()) {
+    const userId = req.user.id;
+    await importLegacyProjects(userId);
+    const { count } = await prisma.$transaction(async tx => {
+      if ((await lockCustomer(tx, userId)).deletionRequestedAt) return { count: 0 };
+      return tx.savedProject.updateMany({
+        where: { userId, id: req.params.id, deletedAt: null },
+        data: { deletedAt: new Date(), snapshot: {} },
+      });
+    });
+    return res.json({ success: true, deleted: count });
+  }
   const before = readProjects();
-  const after = before.filter((item) => String(item.id) !== String(req.params.id) || (enabled() && item.userId !== req.user.id));
+  const after = before.filter(item => String(item.id) !== req.params.id);
   writeProjects(after);
   res.json({ success: true, deleted: before.length - after.length });
-});
+}));
 
 router.get("/cookies-status", (req, res) => {
   const resolved = resolveYouTubeCookieFile();

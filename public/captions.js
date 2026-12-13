@@ -4071,11 +4071,34 @@ function bindControls() {
 
   backBtn?.addEventListener("click", goBack);
 
-  saveAndBackBtn?.addEventListener("click", () => {
+  saveAndBackBtn?.addEventListener("click", async () => {
+    saveAndBackBtn.disabled = true;
     try {
+      document.activeElement?.blur();
+      finishCaptionEdit();
       syncStyleFromControls();
-    } catch { }
-    goBack();
+      persistCaptions();
+      const saved = loadSession();
+      if (saved?.projectId && saved.clip?.fileName) {
+        const response = await fetch(`/api/clips/projects/${encodeURIComponent(saved.projectId)}/captions`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            index: saved.index, fileName: saved.clip.fileName,
+            captions: saved.captions, captionStyle: saved.captionStyle,
+          }),
+        });
+        if (!response.ok) {
+          const result = await response.json().catch(() => null);
+          throw new Error(result?.error || "Could not save caption edits. Try again.");
+        }
+      }
+      goBack();
+    } catch (error) {
+      alert(error.message || "Could not save caption edits. Try again.");
+    } finally {
+      saveAndBackBtn.disabled = false;
+    }
   });
 
   publishNavBtn?.addEventListener("click", goToPublishCenter);

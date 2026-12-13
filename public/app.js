@@ -262,6 +262,7 @@ function persistStudioSession() {
       JSON.stringify({
         uploadedProject: state.uploadedProject,
         savedProjectId: state.savedProjectId,
+        durableProjectId: state.durableProjectId,
         generatedClip: state.generatedClip,
         generatedClips: state.generatedClips,
         smartSuggestions: state.smartSuggestions,
@@ -285,6 +286,7 @@ function restoreStudioSession() {
     const data = JSON.parse(raw);
     if (data.uploadedProject) state.uploadedProject = data.uploadedProject;
     if (data.savedProjectId) state.savedProjectId = data.savedProjectId;
+    state.durableProjectId = data.durableProjectId || null;
     if (Array.isArray(data.generatedClips))
       state.generatedClips = data.generatedClips;
     if (Array.isArray(data.smartSuggestions))
@@ -312,6 +314,8 @@ function mergeCaptionEditorSession() {
   try {
     const data = JSON.parse(raw);
     const clipIndex = Number(data.index);
+    const currentClip = state.generatedClips[clipIndex];
+    if (!currentClip || (data.clip?.fileName && currentClip.fileName !== data.clip.fileName)) return;
 
     if (!Number.isNaN(clipIndex) && Array.isArray(data.captions)) {
       state.clipCaptions[clipIndex] = data.captions;
@@ -1634,6 +1638,7 @@ function syncActiveClipToCaptionSession(index = 0) {
       JSON.stringify({
         clip,
         index,
+        projectId: state.savedProjectId === state.durableProjectId ? state.savedProjectId : null,
         captions: state.clipCaptions[index] || clip.captions || [],
         captionSchemaVersion: clip.captionSchemaVersion,
         captionStyle: state.captionStyle,
@@ -2926,6 +2931,7 @@ const THIRTY_ONE_DAYS_MS = 31 * 24 * 60 * 60 * 1000;
 
 function isProjectFresh(project) {
   if (!project) return false;
+  if (project.durable || (project.saved && !project.localOnly)) return true;
   const dateVal = project.updatedAt || project.createdAt;
   if (!dateVal) return true;
   const ts = new Date(dateVal).getTime();
@@ -3017,6 +3023,7 @@ function getCurrentProjectSnapshot() {
       `local-${getProjectVideoId(state.uploadedProject || {}) || Date.now()}`,
     localOnly: !state.savedProjectId,
     saved: Boolean(state.savedProjectId),
+    durable: Boolean(state.savedProjectId && state.savedProjectId === state.durableProjectId),
     title: getCurrentProjectTitle(),
     thumbnail: getCurrentProjectThumb(),
     uploadedProject: state.uploadedProject,
@@ -3101,6 +3108,8 @@ function updateActiveProjectProgressCard() {
 
 function loadProjectIntoState(project = {}, options = {}) {
   state.savedProjectId = options.saved ? project.id || null : null;
+  state.durableProjectId = project.durable ? state.savedProjectId : null;
+  state.currentProjectCreatedAt = project.createdAt || new Date().toISOString();
   state.uploadedProject = project.uploadedProject || null;
   state.generatedClips = Array.isArray(project.clips) ? project.clips : [];
   state.generatedClip = state.generatedClips[0] || null;
@@ -3308,7 +3317,10 @@ function renderProjectHistory(projects = lastProjectsCache) {
   }
 
   allProjects = dedupeProjects(allProjects);
-  const savedProjects = dedupeProjects(backendSavedProjects);
+  const legacySavedProjects = localAllProjects.filter(project =>
+    project.saved && !project.durable && !project.localOnly && getProjectClipCount(project) > 0
+  );
+  const savedProjects = dedupeProjects([...legacySavedProjects, ...backendSavedProjects]);
 
   if (allProjectsCount)
     allProjectsCount.textContent = `(${allProjects.length})`;
@@ -3346,8 +3358,11 @@ async function loadProjectHistory() {
     lastProjectsCache = Array.isArray(data.projects) ? data.projects : [];
 
     const savedProjects = getCleanSavedProjects(lastProjectsCache);
-    const localProjects = getLocalAllProjects();
-    saveLocalAllProjects([...savedProjects, ...localProjects]);
+    const savedIds = new Set(savedProjects.map(project => String(project.id)));
+    const localProjects = getLocalAllProjects().filter(project =>
+      !project.durable || savedIds.has(String(project.id))
+    );
+    saveLocalAllProjects([...localProjects, ...savedProjects]);
 
     renderProjectHistory(lastProjectsCache);
   } catch (error) {
@@ -3417,6 +3432,7 @@ async function saveCurrentProject() {
     const savedProject = await saveProjectPayload(projectPayload);
 
     state.savedProjectId = savedProject.id || state.savedProjectId;
+    state.durableProjectId = savedProject.durable ? savedProject.id : null;
     state.currentProjectCreatedAt =
       savedProject.createdAt ||
       state.currentProjectCreatedAt ||
@@ -3504,8 +3520,8 @@ async function openSavedProject(projectId) {
 
   if (!project) {
     project =
-      lastProjectsCache.find((p) => String(p.id) === String(projectId)) ||
-      findLocalProjectByIdOrKey(projectId, "");
+      findLocalProjectByIdOrKey(projectId, "") ||
+      lastProjectsCache.find((p) => String(p.id) === String(projectId));
   }
 
   if (!project) {
