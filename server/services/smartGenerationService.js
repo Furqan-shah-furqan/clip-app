@@ -708,10 +708,12 @@ async function runSmartGeneration({
   if (normalizedSourceType === "youtube") {
     const clipSession = createYouTubeClipSession({
       sourceUrl, sourceDir: workspace.sourceDir, isCancelled,
+      videoDurationSec: Number(payload.metadata?.duration || videoDurationSec) || 0,
+      singleWindow: suggestions.length === 1,
       onFallback: () => onProgress(45, "Preparing the source video with an alternate downloader..."),
     });
     let titleTranscriptionMs = 30000;
-    let sourceExceedsDownloadLimit = false;
+    let sourceErrorCode;
     try {
     for (let i = 0; i < suggestions.length; i++) {
       if (await isCancelled()) throw new Error("Job cancelled by user");
@@ -797,7 +799,7 @@ async function runSmartGeneration({
         if (clipErr.message === "Job cancelled by user") throw clipErr;
         console.error(`[SmartGenerationService][Job ${generationJobId}] Moment ${i + 1} processing error:`, clipErr.message || clipErr);
         if (clipErr.code === "YOUTUBE_SOURCE_EXHAUSTED") {
-          sourceExceedsDownloadLimit = clipErr.cause?.code === "YOUTUBE_INFO_DURATION_LIMIT";
+          sourceErrorCode = clipErr.cause?.code;
           break;
         }
         // Requirement 4: Do not abort entire job if other clips succeeded or can succeed
@@ -815,9 +817,11 @@ async function runSmartGeneration({
       );
     } else {
       console.error(`[SmartGenerationService][Job ${generationJobId}] All clips failed for YouTube source.`);
-      const details = sourceExceedsDownloadLimit
-        ? "This YouTube video exceeds the backup downloader's standard duration limit."
-        : "Unable to download video clips from YouTube.";
+      const details = {
+        YOUTUBE_INFO_DURATION_LIMIT: "This YouTube video exceeds the backup downloader's standard duration limit.",
+        YOUTUBE_INFO_RATE_LIMIT: "The YouTube download provider reached its request limit. Try again later.",
+        YOUTUBE_INFO_TIMEOUT: "The backup downloader ran out of time preparing or transferring this video. Try again later.",
+      }[sourceErrorCode] || "Unable to download video clips from YouTube.";
       return {
         success: false,
         needsUpload: true,

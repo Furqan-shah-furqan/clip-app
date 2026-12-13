@@ -4,7 +4,8 @@ const { downloadYouTubeSource, cleanupFile } = require("./youtubeDownloader");
 
 // One instance per generation job. A full-source fallback is downloaded once,
 // even when several moments fail, and is removed when the job finishes.
-function createYouTubeClipSession({ sourceUrl, sourceDir, isCancelled = () => false,
+function createYouTubeClipSession({ sourceUrl, sourceDir, videoDurationSec, singleWindow = false,
+  isCancelled = () => false,
   onFallback = () => {}, generate = smartGenerateClip, download = downloadYouTubeSource,
   cleanup = cleanupFile }) {
   const sourcePath = path.join(sourceDir, "quota_fallback_source.mp4");
@@ -30,18 +31,38 @@ function createYouTubeClipSession({ sourceUrl, sourceDir, isCancelled = () => fa
         onFallback();
         // Keep a rejected promise too: do not retry exhausted fallback providers
         // once per remaining moment in the same job.
-        sourcePromise = Promise.resolve().then(() => download({
-          sourceUrl, targetPath: sourcePath, skipFast: true,
-        })).catch((cause) => {
+        sourcePromise = Promise.resolve().then(async () => {
+          const input = { sourceUrl, targetPath: sourcePath, skipFast: true, videoDurationSec };
+          const start = Math.floor(options.clip?.startTime);
+          const end = Math.ceil(options.clip?.endTime);
+          if (singleWindow && videoDurationSec >= 1800 && start >= 0 &&
+              end <= videoDurationSec && end > start && end - start <= 90) {
+            try {
+              const inputPath = await download({ ...input, clipWindow: { start, end } });
+              return { inputPath, offset: start };
+            } catch (error) {
+              if (["YOUTUBE_INFO_DURATION_LIMIT", "YOUTUBE_INFO_RATE_LIMIT"].includes(error.code)) {
+                input.hostedError = error;
+              }
+              await checkCancelled();
+            }
+          }
+          return { inputPath: await download(input), offset: 0 };
+        }).catch((cause) => {
+          if (cause.message === "Job cancelled by user") throw cause;
           const error = new Error(cause.message, { cause });
           error.code = "YOUTUBE_SOURCE_EXHAUSTED";
           throw error;
         });
       }
-      const inputPath = await sourcePromise;
+      const { inputPath, offset } = await sourcePromise;
       await checkCancelled();
-      // This is the FULL source: retain original start/end times, not zero.
-      return generate({ ...options, inputPath });
+      // Only a verified snippet uses clip-relative times. Full sources keep the original offsets.
+      const window = offset ? {
+        startTime: options.clip.startTime - offset,
+        endTime: options.clip.endTime - offset,
+      } : {};
+      return generate({ ...options, inputPath, ...window });
     },
     dispose() {
       if (sourcePromise) cleanup(sourcePath);

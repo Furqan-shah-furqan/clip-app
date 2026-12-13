@@ -40,26 +40,41 @@ function providerUrl(value) {
 // completed file; the response's base64 HTML is never rendered or executed.
 async function fetchFromYouTubeInfo(videoId, key, {
   get = axios.get, wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
-  now = Date.now, timeoutMs = 180000, intervalMs = 3000,
+  now = Date.now, timeoutMs = 180000, intervalMs = 3000, clipWindow,
 } = {}) {
   const deadline = now() + timeoutMs;
   async function request(url, stage, options = {}) {
-    const remaining = deadline - now();
-    if (remaining <= 0) throw new Error('YouTube Info preparation timed out');
-    try {
-      return (await get(url, { ...options, timeout: Math.min(30000, remaining), maxRedirects: 0 })).data;
-    } catch (err) {
-      // Do not expose Axios request headers (which include the API key).
-      throw providerError(`YouTube Info ${stage} failed (HTTP ${err.response?.status || err.code || 'network error'})`, err.response?.data, key);
+    for (let retry = 0; ; retry++) {
+      const remaining = deadline - now();
+      if (remaining <= 0) throw Object.assign(new Error('YouTube Info preparation timed out'), {code: 'YOUTUBE_INFO_TIMEOUT'});
+      try {
+        return (await get(url, { ...options, timeout: Math.min(30000, remaining), maxRedirects: 0 })).data;
+      } catch (err) {
+        const status = err.response?.status;
+        const transient = [500, 502, 503, 504].includes(status) ||
+          ['ETIMEDOUT', 'ECONNABORTED', 'ECONNRESET'].includes(err.code);
+        const backoff = (retry + 1) * 2000;
+        // Retry polling the same job without opening another download.
+        if (stage === 'progress' && transient && retry < 2 && remaining > backoff) {
+          await wait(backoff);
+          continue;
+        }
+        // Do not expose Axios request headers (which include the API key).
+        const error = providerError(`YouTube Info ${stage} failed (HTTP ${status || err.code || 'network error'})`, err.response?.data, key);
+        if (status === 429) error.code = 'YOUTUBE_INFO_RATE_LIMIT';
+        else if (transient) error.code = 'YOUTUBE_INFO_TIMEOUT';
+        throw error;
+      }
     }
   }
   let data = await request(`https://${HOST}/ajax/download.php`, 'start', {
     params: { url: `https://www.youtube.com/watch?v=${videoId}`, format: '720',
-      no_merge: 'false', allow_extended_duration: 'false', add_info: '1' },
+      no_merge: 'false', allow_extended_duration: 'false', add_info: '1',
+      ...(clipWindow ? { start_time: clipWindow.start, end_time: clipWindow.end } : {}) },
     headers: { 'x-rapidapi-host': HOST, 'x-rapidapi-key': key },
   });
   let progressUrl;
-  for (let attempt = 0; attempt < 60; attempt++) {
+  for (let attempt = 0; attempt <= Math.ceil(timeoutMs / intervalMs); attempt++) {
     // Observed live: {success:0, progress:50, text:'Preparing streaming download'}.
     // On progress checks, zero also means not finished yet. Only accept that
     // combination for a known pending state of a job already accepted above.
@@ -93,12 +108,12 @@ async function fetchFromYouTubeInfo(videoId, key, {
         progressUrl = `https://p.savenow.to/ajax/progress.php?id=${encodeURIComponent(data.id)}`;
       } else throw new Error(`YouTube Info start missing job ID: ${responseDetail(data, key)}`);
     }
-    if (deadline - now() <= intervalMs) throw new Error('YouTube Info preparation timed out');
+    if (deadline - now() <= intervalMs) break;
     await wait(intervalMs);
     // Never forward RapidAPI credentials to the provider's progress/CDN hosts.
     data = await request(progressUrl, 'progress');
   }
-  throw new Error('YouTube Info preparation timed out');
+  throw Object.assign(new Error('YouTube Info preparation timed out'), {code: 'YOUTUBE_INFO_TIMEOUT'});
 }
 
 module.exports = { fetchFromYouTubeInfo, providerUrl };
