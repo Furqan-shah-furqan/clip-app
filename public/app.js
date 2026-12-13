@@ -2326,7 +2326,7 @@ function positionYouTubePreviewCrops() {
   const mainFrame = mainWindow?.querySelector("iframe");
   if (mainWindow && mainFrame) {
     const crop = validEditorCrop(dualCropRegions.main) ? dualCropRegions.main : { x: 0, y: 0, width: 1, height: 1 };
-    youtubeCropFrameStyle(mainFrame, crop, mainWindow.clientWidth, mainWindow.clientHeight, 1280, 720, "cover");
+    youtubeCropFrameStyle(mainFrame, crop, mainWindow.clientWidth, mainWindow.clientHeight, 640, 360, "cover");
   }
   for (const name of ["inset", "inset2"]) {
     const windowElement = document.getElementById(name === "inset" ? "editorYoutubeInset" : "editorYoutubeInset2");
@@ -2336,7 +2336,7 @@ function positionYouTubePreviewCrops() {
     if (windowElement.hidden || !frame) continue;
     const rect = floatingFacecamRect(name,1280,720);
     Object.assign(windowElement.style,{left:`${rect.x*100}%`,top:`${rect.y*100}%`,right:"auto",width:`${rect.w*100}%`,height:`${rect.h*100}%`});
-    youtubeCropFrameStyle(frame,crop,windowElement.clientWidth,windowElement.clientHeight,1280,720,"contain");
+    youtubeCropFrameStyle(frame,crop,windowElement.clientWidth,windowElement.clientHeight,640,360,"contain");
   }
   renderPhoneFacecamTargets();
 }
@@ -2356,18 +2356,36 @@ function syncYouTubePreviewPlayers() {
     const active = index === 0 || (dualViewEnabled.checked && validEditorCrop(dualCropRegions[name]));
     const playerState = player.getPlayerState();
     const playing = sourceState === PLAYING && active;
-    if (!playing && (playerState === PLAYING || playerState === BUFFERING)) player.pauseVideo();
-    if (!active || sourceState === BUFFERING || sourceState === UNSTARTED || sourceState === CUED) return;
-    if (playing && player.cfSourceRate !== rate) {
-      player.setPlaybackRate(rate);
-      player.cfSourceRate = rate;
+    if (!playing && playerState === PLAYING) player.pauseVideo();
+    if (!active) {
+      if (playerState === BUFFERING) player.pauseVideo();
+      return;
     }
-    const drift = Math.abs(player.getCurrentTime() - time);
-    if (drift > (playing ? 0.65 : 0.3) && now - (player.cfLastSeek ?? -Infinity) > 850) {
+    // Give each iframe time to finish buffering before correcting its clock.
+    if (sourceState === BUFFERING || sourceState === UNSTARTED || sourceState === CUED || playerState === BUFFERING) return;
+    const offset = time - player.getCurrentTime();
+    const drift = Math.abs(offset);
+    const started = playing && playerState === PLAYING;
+    const seekInterval = playing ? 2500 : 850;
+    const seekThreshold = !playing ? 0.3 : started ? 4 : 0.75;
+    let nextRate = rate;
+    if (drift > seekThreshold && now - (player.cfLastSeek ?? -Infinity) > seekInterval &&
+        (!playing || started || !player.cfPlayRequested)) {
       player.seekTo(time, true);
       player.cfLastSeek = now;
+    } else if (started && drift > 0.35) {
+      // Correct modest drift with speed so a healthy player can keep its video buffer.
+      const rates = player.getAvailablePlaybackRates();
+      const adjustedRate = offset > 0 ? rates.find(value => value > rate) : rates.findLast(value => value < rate);
+      nextRate = adjustedRate ?? rate;
     }
-    if (playing && playerState !== PLAYING && playerState !== BUFFERING) player.playVideo();
+    if (playing && player.getPlaybackRate() !== nextRate) player.setPlaybackRate(nextRate);
+    if (playing && playerState !== PLAYING && now - (player.cfLastPlay ?? -Infinity) > 1200) {
+      player.playVideo();
+      player.cfPlayRequested = true;
+      player.cfLastPlay = now;
+    }
+    if (!playing) player.cfPlayRequested = false;
   });
 }
 
@@ -2426,7 +2444,7 @@ async function mountYouTubeEditor(videoId) {
     insetFrame.id = "clipEditorPreviewInsetPlayer";
     editorYoutubeMain.replaceChildren(mainFrame);
     editorYoutubeInset.replaceChildren(insetFrame);
-    const playerOptions = { host: "https://www.youtube-nocookie.com", width: "1280", height: "720", videoId, playerVars: { origin: window.location.origin, autoplay: 0, mute: 1, controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3 }, events: {
+    const playerOptions = { host: "https://www.youtube-nocookie.com", width: "640", height: "360", videoId, playerVars: { origin: window.location.origin, autoplay: 0, mute: 1, controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3 }, events: {
       onReady: (event) => {
         if (!isCurrent()) return;
         event.target.cfReady = true;
