@@ -1013,25 +1013,26 @@ app.post("/api/publish/prepare-clip", async (req, res) => {
       }
     }
 
-    const localPath = resolvePublishClipPath(clip);
+    const localPath = resolvePublishClipPath(clip) || null;
+    const fileName = clip.fileName || clip.filename ||
+      path.basename(localPath || new URL(getClipSourceForPublish(clip) || "/", "http://local").pathname);
+    let fileSize = localPath ? fs.statSync(localPath).size : null;
 
-    if (!localPath) {
-      return res.status(400).json({
-        error: "Selected clip file was not found on the server.",
-      });
+    if (!localPath && customerAuth.enabled()) {
+      const { openClip } = require("./services/storage/supabaseClipStorage");
+      const stored = await openClip(userId, fileName, { signal: AbortSignal.timeout(60000) });
+      if (stored) {
+        fileSize = Number(stored.headers["content-length"]) || null;
+        stored.data.destroy();
+      } else {
+        return res.status(400).json({ error: "Selected clip file was not found on the server." });
+      }
+    } else if (!localPath) {
+      return res.status(400).json({ error: "Selected clip file was not found on the server." });
     }
 
-    const stat = fs.statSync(localPath);
-    const fileName =
-      clip.fileName ||
-      clip.filename ||
-      path.basename(localPath);
-
     const existingClip = await prisma.clip.findFirst({
-      where: {
-        userId,
-        localPath,
-      },
+      where: { userId, ...(localPath ? { localPath } : { fileName }) },
     });
 
     if (existingClip) {
@@ -1053,7 +1054,7 @@ app.post("/api/publish/prepare-clip", async (req, res) => {
           ? Number(clip.durationSeconds)
           : null,
         aspectRatio: clip.aspectRatio || "9:16",
-        fileSize: stat.size,
+        fileSize,
       },
     });
 

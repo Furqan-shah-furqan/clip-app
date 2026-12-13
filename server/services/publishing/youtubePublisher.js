@@ -8,6 +8,7 @@ const prisma = require("../../lib/prisma");
 const { rootDir } = require("../../utils/paths");
 const { decryptText, encryptText } = require("../../utils/encrypt");
 const { createOAuthClient } = require("../auth/youtubeAuthService");
+const { openClip } = require("../storage/supabaseClipStorage");
 
 const YOUTUBE_READY_POLL_ATTEMPTS = 20;
 const YOUTUBE_READY_POLL_DELAY_MS = 15000;
@@ -148,19 +149,29 @@ function resolveClipPath(clip) {
 async function prepareVideoFile(clip) {
   const local = clip.localPath && resolveClipPath(clip);
   if (local && fs.existsSync(local)) return { videoPath: local, cleanup() {} };
+  const signal = AbortSignal.timeout(120000);
+  const stored = clip.userId && clip.fileName ? await openClip(clip.userId, clip.fileName, { signal }) : null;
   let url;
-  try { url = new URL(clip.storageUrl); } catch { throw Error('Clip file is missing. Generate or upload the clip again.'); }
-  if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' || url.username || url.password || url.port) {
-    throw Error('Clip storage must be an HTTPS Cloudinary video URL.');
+  if (!stored) {
+    try { url = new URL(clip.storageUrl); } catch { throw Error('Clip file is missing. Generate or upload the clip again.'); }
+    if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' || url.username || url.password || url.port) {
+      throw Error('Clip storage must be an HTTPS Cloudinary video URL.');
+    }
   }
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clipflow-publish-'));
-  const videoPath = path.join(dir, 'clip.mp4');
-  const cleanup = () => fs.rmSync(dir, { recursive: true, force: true });
+
+  let dir;
   try {
-    const response = await axios.get(url.href, { responseType: 'stream', maxRedirects: 0, timeout: 120000 });
-    await pipeline(response.data, fs.createWriteStream(videoPath, { mode: 0o600 }), { signal: AbortSignal.timeout(120000) });
-    return { videoPath, cleanup };
-  } catch { cleanup(); throw Error('Could not retrieve the hosted clip. Check its storage URL and retry.'); }
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clipflow-publish-'));
+    const videoPath = path.join(dir, 'clip.mp4');
+    const response = stored || await axios.get(url.href, { responseType: 'stream', maxRedirects: 0, timeout: 120000, signal });
+    await pipeline(response.data, fs.createWriteStream(videoPath, { mode: 0o600 }), { signal });
+    return { videoPath, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  } catch {
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+    throw Error('Could not retrieve the hosted clip. Check its storage and retry.');
+  } finally {
+    stored?.data.destroy();
+  }
 }
 
 async function waitForYouTubeVideoReady(
