@@ -57,6 +57,7 @@ model User {
   scheduledPosts ScheduledPost[]
   generationJobs GenerationJob[]
   creatorChannels CreatorChannel[]
+  savedProjects   SavedProject[]
 }
 
 model SocialAccount {
@@ -281,4 +282,18 @@ model CustomerResource {
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId])
+}
+
+model SavedProject {
+  userId    String
+  id        String
+  snapshot  Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, deletedAt, updatedAt])
 }
