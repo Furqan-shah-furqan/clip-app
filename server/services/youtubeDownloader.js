@@ -780,19 +780,26 @@ async function downloadYouTubeSource(input) {
   const targetPath = (typeof input === "object" && input?.targetPath) ||
     path.join(uploadsDir, `yt_source_${videoId}_${Date.now()}.mp4`);
   const skipFast = typeof input === "object" && input?.skipFast === true;
+  const clipWindow = input?.clipWindow;
+  const longReplay = Number(input?.videoDurationSec) >= 1800;
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   const rapidApiKey = (process.env.RAPIDAPI_KEY || "").trim();
 
-  let durationLimitError;
+  let hostedDownloadError = input?.hostedError;
   console.log(`[YouTube-Downloader] Starting source download for Video ID: ${videoId}`);
 
   // ── Tier 1: RapidAPI Cloud Downloader ──────────────────────────────────────
   if (rapidApiKey) {
     // A provider-hosted full MP4 avoids reusing Google CDN URLs obtained on
     // another server. The per-job session reuses this source for all moments.
-    try {
-      console.log('[RapidAPI][YouTubeInfo] Preparing 720p MP4 source...');
-      const fileUrl = await fetchFromYouTubeInfo(videoId, rapidApiKey);
+    if (!hostedDownloadError) try {
+      console.log(clipWindow
+        ? '[RapidAPI][YouTubeInfo] Preparing the requested 720p clip window...'
+        : '[RapidAPI][YouTubeInfo] Preparing 720p MP4 source...');
+      const fileUrl = await fetchFromYouTubeInfo(videoId, rapidApiKey, {
+        clipWindow,
+        ...(longReplay && !clipWindow ? { timeoutMs: 360000 } : {}),
+      });
       try {
         await streamRemoteVideoToFile(fileUrl, targetPath);
       } catch (error) {
@@ -803,17 +810,29 @@ async function downloadYouTubeSource(input) {
       }
       const ffprobe = process.env.FFPROBE_PATH || getFfmpegPath().replace(/ffmpeg(\.exe)?$/, 'ffprobe$1');
       const result = await runCommand(ffprobe, ['-v', 'error', '-show_entries',
-        'stream=codec_type', '-of', 'json', targetPath], { timeoutMs: 30000 });
-      const streams = JSON.parse(result.stdout).streams || [];
+        'stream=codec_type:format=duration', '-of', 'json', targetPath], { timeoutMs: 30000 });
+      const media = JSON.parse(result.stdout);
+      const streams = media.streams || [];
       if (!streams.some(s => s.codec_type === 'video') || !streams.some(s => s.codec_type === 'audio')) {
         throw new Error('Downloaded source must contain both video and audio');
+      }
+      if (clipWindow) {
+        const duration = Number(media.format?.duration);
+        if (!(duration > 0) || Math.abs(duration - (clipWindow.end - clipWindow.start)) > 2) {
+          throw new Error('Hosted clip window has an unexpected duration.');
+        }
       }
       console.log('[RapidAPI][YouTubeInfo] Source downloaded and audio/video verified.');
       return targetPath;
     } catch (err) {
-      if (err.code === "YOUTUBE_INFO_DURATION_LIMIT") durationLimitError = err;
-      console.warn(`[RapidAPI][YouTubeInfo] Failed (${err.message}); trying existing providers.`);
       cleanupFile(targetPath);
+      if (clipWindow) throw err;
+      if (["YOUTUBE_INFO_DURATION_LIMIT", "YOUTUBE_INFO_RATE_LIMIT", "YOUTUBE_INFO_TIMEOUT"].includes(err.code)) {
+        hostedDownloadError = err;
+      } else if (["ECONNABORTED", "ECONNRESET", "ETIMEDOUT", "ERR_STREAM_PREMATURE_CLOSE"].includes(err.code)) {
+        hostedDownloadError = Object.assign(new Error("The backup video transfer timed out or was interrupted."), {code: "YOUTUBE_INFO_TIMEOUT"});
+      }
+      console.warn(`[RapidAPI][YouTubeInfo] Failed (${err.message}); trying existing providers.`);
     }
 
     const hostConfig = sanitizeRapidApiHost(process.env.RAPIDAPI_HOST).toLowerCase();
@@ -855,6 +874,7 @@ async function downloadYouTubeSource(input) {
       }
     }
   } else {
+    if (clipWindow) throw new Error("Hosted clip download is unavailable.");
     console.log("[YouTube-Downloader] RAPIDAPI_KEY not configured. Using local yt-dlp engine directly.");
   }
 
@@ -863,7 +883,7 @@ async function downloadYouTubeSource(input) {
   try {
     return await downloadViaYtDlp({ targetUrl, videoId, targetPath });
   } catch (error) {
-    throw durationLimitError || error;
+    throw hostedDownloadError || error;
   }
 }
 

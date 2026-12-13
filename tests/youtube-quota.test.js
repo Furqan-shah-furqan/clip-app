@@ -293,3 +293,32 @@ test('new provider source is probed for video and audio before use', async()=>{
     assert.equal(h.downloads,2);
   } finally {fs.rmSync(dir,{recursive:true,force:true});}
 });
+test('a single moment on a long replay uses a verified hosted snippet and retains full-source fallback', async () => {
+  for (const rejectsSnippet of [false, true]) {
+    const requests = [];
+    const rendered = [];
+    const session = createYouTubeClipSession({
+      sourceUrl, sourceDir: '/tmp/long-replay', videoDurationSec: 4869, singleWindow: true,
+      cleanup() {},
+      download: async input => {
+        requests.push(input);
+        if (rejectsSnippet && input.clipWindow) throw Error('Hosted clip window has an unexpected duration.');
+        return '/tmp/long-replay/source.mp4';
+      },
+      generate: async options => {
+        if (!rendered.length) {
+          rendered.push(null);
+          throw limit();
+        }
+        rendered.push(options);
+        return {fileName: 'clip.mp4'};
+      },
+    });
+    await session.generate({clip: {startTime: 607.5, endTime: 637.5}, startTime: 607.5, endTime: 637.5});
+    assert.deepEqual(requests[0].clipWindow, {start: 607, end: 638});
+    assert.equal(requests.length, rejectsSnippet ? 2 : 1);
+    assert.equal(rendered[1].startTime, rejectsSnippet ? 607.5 : 0.5);
+    assert.equal(rendered[1].endTime, rejectsSnippet ? 637.5 : 30.5);
+    session.dispose();
+  }
+});

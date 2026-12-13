@@ -120,3 +120,35 @@ test('zero-success preparation still respects deadline without starting another 
   }),/timed out/);
   assert.equal(calls,4);
 });
+test('hosted clip window retries an accepted job on a temporary poll outage', async () => {
+  const calls = [];
+  const waits = [];
+  const result = await fetchFromYouTubeInfo('CUXbgqvVOrU', 'test-key', {
+    clipWindow: {start: 608, end: 638},
+    wait: async ms => waits.push(ms),
+    get: async (url, options) => {
+      calls.push({url, options});
+      if (calls.length === 1) return {data: pending};
+      if (calls.length === 2) throw {response: {status: 503}};
+      return {data: ready};
+    },
+  });
+  assert.equal(result, ready.download_url);
+  assert.equal(calls[0].options.params.start_time, 608);
+  assert.equal(calls[0].options.params.end_time, 638);
+  assert.equal(calls[0].options.params.allow_extended_duration, 'false');
+  assert.deepEqual(waits, [3000, 2000]);
+  assert.ok(calls.slice(1).every(call => call.url === pending.progress_url && !call.options.headers));
+});
+
+test('provider poll quota rejection stops without retrying', async () => {
+  let calls = 0;
+  await assert.rejects(fetchFromYouTubeInfo('CUXbgqvVOrU', 'key', {
+    wait: async () => {},
+    get: async () => {
+      if (++calls === 1) return {data: pending};
+      throw {response: {status: 429}};
+    },
+  }), {code: 'YOUTUBE_INFO_RATE_LIMIT'});
+  assert.equal(calls, 2);
+});
