@@ -7,7 +7,9 @@ test('account tabs and theme remain usable when customer API rejects startup',as
  const element=id=>{if(!elements.has(id))elements.set(id,{value:'',dataset:{},setAttribute(){},classList:{contains:()=>true,toggle(){}}});return elements.get(id);};
  const login=element('login'),register=element('register');login.dataset.mode='login';register.dataset.mode='register';
  const store=new Map();
- const context={document:{getElementById:element,querySelector:element,querySelectorAll:()=>[login,register],documentElement:element('root')},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},sessionStorage:{clear(){}},location:{hash:'#register',replace(){throw Error('Unexpected redirect');}},fetch:async()=>({ok:false,json:async()=>({error:'Customer accounts are not enabled yet'})})};
+ const listeners={};
+ let reloads=0;
+ const context={window:{addEventListener:(name,handler)=>{listeners[name]=handler;}},document:{getElementById:element,querySelector:element,querySelectorAll:()=>[login,register],documentElement:element('root')},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},sessionStorage:{clear(){}},location:{hash:'#register',reload(){reloads++;},replace(){throw Error('Unexpected redirect');}},fetch:async()=>({ok:false,json:async()=>({error:'Customer accounts are not enabled yet'})})};
  await vm.runInNewContext(fs.readFileSync('public/customer.js','utf8'),context);
  assert.equal(element('formTitle').textContent,'Create your workspace');
  register.onclick();
@@ -19,4 +21,9 @@ test('account tabs and theme remain usable when customer API rejects startup',as
  await element('accountForm').onsubmit({preventDefault(){}});
  assert.match(element('formStatus').textContent,/not enabled/);
  assert.equal(element('submitButton').disabled,false);
+ listeners.hashchange();
+ assert.equal(reloads,0);
+ context.location.hash='#reset=fixture';
+ listeners.hashchange();
+ assert.equal(reloads,1);
 });
