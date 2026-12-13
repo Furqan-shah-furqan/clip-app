@@ -151,3 +151,37 @@ test('an interrupted automatic upload without a saved provider ID requires revie
   const result = await api.runScheduledPostById('post', { skipIfAlreadyHandled: true });
   assert.equal(result.reason, 'interrupted_upload_needs_review'); assert.equal(schedule.status, 'FAILED');
 });
+
+test('YouTube can upload the owner’s private Supabase clip after the local copy is gone', async () => {
+  const owner = 'owner';
+  const fileName = 'smart_clip_fixture.mp4';
+  const calls = [];
+  let publishedId;
+  const api = load('services/publishing/youtubePublisher.js', {
+    '../storage/supabaseClipStorage': { openClip: async (userId, name) => {
+      calls.push([userId, name]);
+      return userId === owner && name === fileName ? { data: Readable.from(['private-video']) } : null;
+    } },
+    axios: { get: async () => { throw Error('Unexpected public storage request'); } },
+    googleapis: { google: { youtube: () => ({ videos: {
+      insert: async ({ requestBody, media }) => {
+        assert.equal(requestBody.status.privacyStatus, 'unlisted');
+        let content = '';
+        for await (const chunk of media.body) content += chunk;
+        assert.equal(content, 'private-video');
+        return { data: { id: 'accepted001' } };
+      },
+      list: async () => ({ data: { items: [{ id: 'accepted001', status: { privacyStatus: 'unlisted', uploadStatus: 'processed' } }] } }),
+    } }) } },
+    '../../utils/encrypt': { decryptText: () => 'fixture' },
+    '../auth/youtubeAuthService': { createOAuthClient: () => ({ setCredentials() {} }) },
+    '../../lib/prisma': { scheduledPost: { update: async ({data}) => { publishedId = data.platformPostId; } } },
+  });
+  const clip = { userId: owner, fileName, localPath: 'absent-fixture.mp4' };
+  const result = await api.publishYouTubePost({ id: 'post', clip, visibility: 'unlisted',
+    socialAccount: { platform: 'YOUTUBE', accessTokenEncrypted: 'fixture', tokenExpiresAt: new Date(Date.now() + 3600000) } });
+  assert.equal(result.platformPostId, 'accepted001');
+  assert.equal(publishedId, 'accepted001');
+  await assert.rejects(api.prepareVideoFile({ ...clip, userId: 'other' }), /Clip file is missing/);
+  assert.deepEqual(calls, [[owner, fileName], ['other', fileName]]);
+});
