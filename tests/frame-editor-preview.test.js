@@ -15,6 +15,7 @@ test('YouTube phone crop players follow source time, pause and rate without play
       getPlayerState: () => p.state, getCurrentTime: () => p.time, getPlaybackRate: () => p.rate,
       pauseVideo: () => { p.state = states.PAUSED; },
       playVideo: () => { p.state = states.PLAYING; },
+      getAvailablePlaybackRates: () => [.75, 1, 1.25, 1.5, 1.75, 2],
       setPlaybackRate: next => { p.rate = next; },
       seekTo: next => { p.time = next; p.seeks++; },
     });
@@ -31,6 +32,10 @@ test('YouTube phone crop players follow source time, pause and rate without play
   sync();
   assert.deepEqual([main, first].map(p => [p.time, p.state, p.rate]), [[8, 1, 1.5], [8, 1, 1.5]]);
   assert.equal(second.state, states.CUED);
+  first.time = 7;
+  sync();
+  assert.equal(first.rate, 1.75);
+  assert.equal(first.seeks, 1, 'correct a small offset without seeking');
   elapsed += 1000;
   source.state = states.PAUSED;
   source.time = 38;
@@ -41,6 +46,13 @@ test('YouTube phone crop players follow source time, pause and rate without play
   source.state = states.PLAYING;
   sync();
   assert.deepEqual([second.time, second.state, second.rate], [38, 1, 1.5]);
+  const lastSeekCount = second.seeks;
+  elapsed += 3000;
+  source.time += 8;
+  second.state = states.BUFFERING;
+  sync();
+  assert.equal(second.seeks, lastSeekCount, 'do not restart an iframe while it buffers');
+  second.state = states.PLAYING;
   source.state = states.BUFFERING;
   sync();
   assert.equal(main.state, states.PAUSED);
