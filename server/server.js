@@ -1013,26 +1013,33 @@ app.post("/api/publish/prepare-clip", async (req, res) => {
       }
     }
 
-    const localPath = resolvePublishClipPath(clip) || null;
+    const storage = require("./services/storage/supabaseClipStorage");
+    const captionedName = storage.isCaptionedClipName(clip.fileName) ? clip.fileName : null;
+    const clipInput = captionedName ? { downloadUrl: `/api/files/download/${captionedName}` } : clip;
+    const localPath = resolvePublishClipPath(clipInput) || null;
     const fileName = clip.fileName || clip.filename ||
       path.basename(localPath || new URL(getClipSourceForPublish(clip) || "/", "http://local").pathname);
     let fileSize = localPath ? fs.statSync(localPath).size : null;
 
     if (!localPath && customerAuth.enabled()) {
-      const { openClip } = require("./services/storage/supabaseClipStorage");
-      const stored = await openClip(userId, fileName, { signal: AbortSignal.timeout(60000) });
+      const stored = await storage.openClip(userId, fileName, { signal: AbortSignal.timeout(60000) });
       if (stored) {
         fileSize = Number(stored.headers["content-length"]) || null;
         stored.data.destroy();
       } else {
-        return res.status(400).json({ error: "Selected clip file was not found on the server." });
+        const error = captionedName ? "Captioned video is no longer available. Reopen the Caption Editor and export it again." : "Selected clip file was not found on the server.";
+        return res.status(400).json({ error });
       }
     } else if (!localPath) {
       return res.status(400).json({ error: "Selected clip file was not found on the server." });
     }
 
+    if (captionedName && localPath && customerAuth.enabled() && storage.isConfigured()) {
+      await storage.uploadClip(userId, localPath, { upsert: true });
+    }
+
     const existingClip = await prisma.clip.findFirst({
-      where: { userId, ...(localPath ? { localPath } : { fileName }) },
+      where: { userId, ...(localPath && !captionedName ? { localPath } : { fileName }) },
     });
 
     if (existingClip) {
@@ -1047,7 +1054,7 @@ app.post("/api/publish/prepare-clip", async (req, res) => {
         userId,
         title: getPublishClipTitle(clip),
         localPath,
-        storageUrl: clip.storageUrl || null,
+        storageUrl: captionedName ? null : clip.storageUrl || null,
         fileName,
         mimeType: clip.mimeType || "video/mp4",
         durationSeconds: clip.durationSeconds

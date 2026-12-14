@@ -361,32 +361,9 @@ input[type="submit"],
   box-sizing: border-box;
 }
 
-/* ─── WHITE SCROLLBAR ON 1ST COLUMN (Inset) ─── */
 .publish-card.preview-card {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb,var(--palette-cream) var(--length-30percent),transparent) transparent;
+  scrollbar-width: none;
 }
-
-.publish-card.preview-card::-webkit-scrollbar {
-  width: var(--length-6px);
-}
-
-.publish-card.preview-card::-webkit-scrollbar-track {
-  background: transparent;
-  margin-top: var(--length-30px);    /* Strictly insets scrollbar so it never goes outside */
-  margin-bottom: var(--length-30px); /* Strictly insets scrollbar so it never goes outside */
-}
-
-.publish-card.preview-card::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb,var(--palette-cream) var(--length-30percent),transparent);
-  border-radius: var(--length-999px);
-  box-shadow: 0 0 var(--length-10px) color-mix(in srgb,var(--palette-cream) var(--length-25percent),transparent);
-}@media (hover: hover) and (pointer: fine) {
-
-.publish-card.preview-card::-webkit-scrollbar-thumb:hover {
-  background: var(--palette-cream);
-  box-shadow: 0 0 var(--length-14px) color-mix(in srgb,var(--palette-cream) var(--length-50percent),transparent);
-}}
 
 /* ─── VIDEO STAGE (Decreased 50px Height: 162px Height) ─────── */
 .selected-clip-card {
@@ -1078,4 +1055,26 @@ body.publish-page.theme-light textarea {
 body.publish-page.theme-light .submit-btn {
   background: var(--palette-ink) !important;
   color:var(--cf-ink) !important;
+}
+
+:root body.publish-page #scheduleForm .compose-card .field > :is(input, select),
+:root body.publish-page #scheduleForm .compose-card .field .cf-select-trigger {
+  box-sizing: border-box;
+  width: 100% !important;
+  min-width: 0;
+  height: 56px !important;
+  min-height: 56px !important;
+  border-radius: 25px !important;
+}
+:root body.publish-page #scheduleForm .compose-card :is(input, textarea) {
+  background: var(--ui-control-bg) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+:root body.publish-page #scheduleForm .compose-card :is(input, textarea):focus-visible {
+  outline: none !important;
+}
+:root body.publish-page[data-input-mode="keyboard"] #scheduleForm .compose-card :is(input, textarea):focus-visible {
+  outline: 2px solid var(--ui-link) !important;
+  outline-offset: 2px;
 }
