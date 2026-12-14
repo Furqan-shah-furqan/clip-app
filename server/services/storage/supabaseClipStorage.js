@@ -4,7 +4,10 @@ const axios = require("axios");
 
 const bucket = "clipflow-media";
 const segmentPattern = /^[a-zA-Z0-9_-]+$/;
-const clipPattern = /^smart_clip_[a-zA-Z0-9_-]+\.mp4$/;
+const generatedClipPattern = /^smart_clip_[a-zA-Z0-9_-]+\.mp4$/;
+const captionedClipPattern = /^captioned_[a-zA-Z0-9_-]+\.mp4$/;
+const isCaptionedClipName = fileName => captionedClipPattern.test(fileName);
+const isStoredClipName = fileName => generatedClipPattern.test(fileName) || isCaptionedClipName(fileName);
 const maxClipBytes = 50 * 1000 * 1000;
 
 function isConfigured() {
@@ -17,7 +20,7 @@ function ownerPrefix(userId) {
 }
 
 function objectKey(userId, fileName) {
-  if (!fileName || !clipPattern.test(fileName)) throw new Error("Invalid generated clip name.");
+  if (!fileName || !isStoredClipName(fileName)) throw new Error("Invalid generated clip name.");
   return `${ownerPrefix(userId)}/${fileName}`;
 }
 
@@ -33,14 +36,14 @@ function storageClient() {
   return axios.create({ baseURL: `${url.origin}/storage/v1`, headers, maxRedirects: 0, timeout: 60000 });
 }
 
-async function uploadClip(userId, filePath) {
+async function uploadClip(userId, filePath, { upsert = false } = {}) {
   const key = objectKey(userId, path.basename(filePath));
   const { size } = await fs.promises.stat(filePath);
   if (!size || size > maxClipBytes) throw new Error("Generated clip exceeds the storage limit or is empty.");
   const stream = fs.createReadStream(filePath);
   try {
     await storageClient().post(`/object/${bucket}/${key}`, stream, {
-      headers: { "Content-Type": "video/mp4", "Content-Length": size },
+      headers: { "Content-Type": "video/mp4", "Content-Length": size, ...(upsert ? { "x-upsert": "true" } : {}) },
       maxBodyLength: maxClipBytes,
       signal: AbortSignal.timeout(60000),
     });
@@ -52,7 +55,7 @@ async function uploadClip(userId, filePath) {
 }
 
 async function openClip(userId, fileName, { range, signal } = {}) {
-  if (!isConfigured() || !clipPattern.test(fileName)) return null;
+  if (!isConfigured() || !isStoredClipName(fileName)) return null;
   const key = objectKey(userId, fileName);
   let response;
   try {
@@ -85,4 +88,4 @@ async function deleteOwnerClips(userId) {
   }
 }
 
-module.exports = { isConfigured, uploadClip, openClip, deleteOwnerClips };
+module.exports = { isConfigured, isCaptionedClipName, uploadClip, openClip, deleteOwnerClips };

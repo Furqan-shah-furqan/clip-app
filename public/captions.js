@@ -3909,14 +3909,16 @@ async function buildCaptionedClipForPublish() {
     throw new Error("Caption export finished but no video URL was returned.");
   }
 
-  const captionedUrl = data.directUrl || data.downloadUrl;
+  const captionedUrl = data.downloadUrl || data.directUrl;
   const captionedFileName =
     data.fileName ||
     pathSafeFileNameFromUrl(captionedUrl) ||
     `captioned-${Date.now()}.mp4`;
 
   return {
-    ...editorState.clip,
+    id: captionedFileName,
+    durationSeconds: editorState.clip.durationSeconds || editorState.clip.durationSec || editorState.clip.duration,
+    aspectRatio: editorState.clip.aspectRatio,
     title:
       editorState.clip.title ||
       editorState.clip.fileName ||
@@ -3930,8 +3932,6 @@ async function buildCaptionedClipForPublish() {
     directUrl: data.directUrl || captionedUrl,
     url: captionedUrl,
     src: captionedUrl,
-    localPath: captionedUrl,
-    filePath: captionedUrl,
     mimeType: "video/mp4",
     hasBurnedCaptions: true,
     captionedExport: {

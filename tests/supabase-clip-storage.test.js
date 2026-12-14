@@ -6,13 +6,15 @@ const os = require("node:os");
 const vm = require("node:vm");
 const { Readable } = require("node:stream");
 
-test("generated clips use private owner paths for upload, range reads, and account cleanup", async () => {
+test("generated and captioned clips use private owner paths for upload, range reads, and account cleanup", async () => {
   const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "supabase-clip-"));
   const fileName = "smart_clip_job_123_example.mp4";
   const filePath = path.join(dir, fileName);
   const clip = Buffer.from("example-video");
   const objects = new Map();
   const pathPrefix = "/object/clipflow-media/";
+  const captionedName = "captioned_fixture.mp4";
+  const captionedPath = path.join(dir, captionedName);
   const ownerKey = `clips/owner/${fileName}`;
   const secret = "sb_secret_test_only";
   const axios = {
@@ -32,6 +34,7 @@ test("generated clips use private owner paths for upload, range reads, and accou
           const data = [];
           for await (const chunk of body) data.push(chunk);
           assert.equal(request.headers["Content-Length"], clip.length);
+          assert.equal(request.headers["x-upsert"], url.endsWith(captionedName) ? "true" : undefined);
           objects.set(url.slice(pathPrefix.length), Buffer.concat(data));
         },
         async get(url, request) {
@@ -59,6 +62,10 @@ test("generated clips use private owner paths for upload, range reads, and accou
     await fs.promises.writeFile(filePath, clip);
     await storage.uploadClip("owner", filePath);
     assert.deepEqual(objects.get(ownerKey), clip);
+    await fs.promises.writeFile(captionedPath, clip);
+    await storage.uploadClip("owner", captionedPath, { upsert: true });
+    assert.deepEqual(objects.get(`clips/owner/${captionedName}`), clip);
+    assert.equal(await storage.openClip("other", captionedName), null);
     await fs.promises.unlink(filePath);
     const response = await storage.openClip("owner", fileName, { range: "bytes=0-3" });
     assert.equal(response.status, 206);

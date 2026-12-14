@@ -702,6 +702,7 @@ function normalizeClipObject(clip = {}) {
     "";
 
   const id =
+    (clip.hasBurnedCaptions && fileName) ||
     clip.id ||
     clip.clipId ||
     clip.dbClipId ||
@@ -1233,7 +1234,12 @@ async function prepareSelectedClipForScheduling(userId) {
     },
     body: JSON.stringify({
       userId,
-      clip,
+      clip: clip.hasBurnedCaptions ? {
+        fileName: clip.fileName,
+        title: clip.title,
+        durationSeconds: clip.durationSeconds || clip.durationSec || clip.duration,
+        aspectRatio: clip.aspectRatio,
+      } : clip,
     }),
   });
 
