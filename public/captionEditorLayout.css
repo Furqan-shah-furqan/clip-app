@@ -45,7 +45,7 @@ body.caption-editor-page {
   height: var(--length-44px) !important;
   min-height: var(--length-44px) !important;
   max-height: var(--length-44px) !important;
-  padding: 0 var(--length-14px) !important;
+  padding-inline: 0 !important;
   margin: 0 0 var(--length-8px) 0 !important;
   display: flex !important;
   flex-direction: row !important;
@@ -67,40 +67,6 @@ body.caption-editor-page {
   display: flex !important;
   align-items: center !important;
   gap: var(--length-8px) !important;
-}
-
-.ce-topbar-divider {
-  width: var(--length-1px) !important;
-  height: var(--length-20px) !important;
-  background: color-mix(in srgb,var(--palette-cream) var(--length-10percent),transparent) !important;
-  margin: 0 var(--length-4px) !important;
-  border: none !important;
-}
-
-.ce-topbar-title-block {
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: center !important;
-  line-height: 1.1 !important;
-}
-
-.ce-topbar-title-block .ce-kicker {
-  font-size: var(--length-9px) !important;
-  text-transform: uppercase !important;
-  letter-spacing: var(--length-0point-08em) !important;
-  color:var(--cf-ink) !important;
-  font-weight:600 !important;
-}
-
-.ce-topbar-title-block .ce-clip-title {
-  font-size: var(--length-13px) !important;
-  font-weight:600 !important;
-  color:var(--cf-ink) !important;
-  margin: 0 !important;
-  white-space: nowrap !important;
-  max-width: var(--length-200px) !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
 }
 
 /* Navbar Action Buttons (Height: 32px, text-xs: 11-12px) */
@@ -1482,7 +1448,7 @@ html:has(.caption-editor-page), body.caption-editor-page {
 }
 @media (max-width: 760px) {
   .caption-editor-page .ce-layout { grid-template-columns: minmax(0, 1fr) !important; }
-  .caption-editor-page .ce-topbar { height: auto !important; max-height: none !important; flex-wrap: wrap; padding: var(--length-8px) var(--length-12px) !important; }
+  .caption-editor-page .ce-topbar { height: auto !important; max-height: none !important; flex-wrap: wrap; padding-block: var(--length-8px) !important; }
   .caption-editor-page .ce-preview-panel { position: static !important; height: var(--length-520px) !important; max-height: none !important; }
   .caption-editor-page .ce-phone-frame { height: var(--length-100percent) !important; max-height: none !important; }
 }
@@ -1574,7 +1540,6 @@ body.caption-editor-page.theme-light .ce-range::-moz-range-thumb { background: v
 .caption-editor-page :is(.ce-topbar, .ce-card, .ce-preview-panel, .presets-drawer-panel) {
   font-family:var(--ui-font);
 }
-.caption-editor-page .ce-clip-title { font-size: var(--length-18px) !important; }
 .caption-editor-page .ce-card-title { font-size: var(--length-15px) !important; line-height: var(--length-20px) !important; font-weight:600 !important; }
 .caption-editor-page :is(.ce-status-label, .ce-hint, .ce-box-hint) { font-size: var(--length-12px) !important; }
 .caption-editor-page .ce-label { font-size: var(--length-11px) !important; }

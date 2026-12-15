@@ -1,8 +1,9 @@
 .info-page > .info-header,
 .settings-page > .settings-header {
-  width: min(100% - 32px, 1100px);
+  width: min(100% - 32px, 1068px);
+  max-width: none;
   margin: 10px auto 0;
-  padding: 10px 16px;
+  padding: 10px 0;
   justify-content: flex-start;
   flex-wrap: wrap;
   border-radius: var(--ui-card-radius);
@@ -16,6 +17,7 @@
   flex-wrap: wrap;
   gap: 4px;
   margin-inline-start: auto;
+  justify-content: flex-end;
 }
 
 .info-header nav[aria-label="Public navigation"] a,

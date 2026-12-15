@@ -1,22 +1,28 @@
 /* One persisted preference across the Studio, editor, account and public pages. */
 (() => {
-  let syncing = false;
-  function sync() {
-    if (syncing) return;
-    syncing = true;
-    let dark = false;
+  const root = document.documentElement;
+  const themeButtons = '#themeSwitchBtn,#themeButton,#publicThemeButton,[data-ui-theme]';
+
+  function applyTheme() {
+    let theme = root.dataset.cfTheme || 'light';
     try {
       const saved = localStorage.getItem('clipflow-theme');
-      dark = saved === 'dark';
+      theme = saved === 'dark' ? 'dark' : 'light';
       // Legacy page controls read the same preference when they initialize.
-      if (saved === null) localStorage.setItem('clipflow-theme', 'light');
+      if (saved === null) localStorage.setItem('clipflow-theme', theme);
     } catch {}
-    for (const node of [document.documentElement, document.body]) {
-      node.classList.toggle('theme-dark', dark);
-      node.classList.toggle('theme-light', !dark);
-      if (node.dataset.cfTheme !== (dark ? 'dark' : 'light')) node.dataset.cfTheme = dark ? 'dark' : 'light';
+    for (const node of [root, document.body]) {
+      if (!node) continue;
+      node.classList.toggle('theme-dark', theme === 'dark');
+      node.classList.toggle('theme-light', theme === 'light');
+      if (node.dataset.cfTheme !== theme) node.dataset.cfTheme = theme;
     }
-    for (const button of document.querySelectorAll('#themeSwitchBtn,#themeButton,#publicThemeButton,[data-ui-theme]')) {
+    return theme === 'dark';
+  }
+
+  function sync() {
+    const dark = applyTheme();
+    for (const button of document.querySelectorAll(themeButtons)) {
       button.classList.add('ui-theme-toggle');
       button.setAttribute('role','switch');
       button.setAttribute('aria-checked',String(dark));
@@ -33,16 +39,29 @@
         </span>`;
       }
     }
-    syncing = false;
   }
-  sync();
+
+  // Apply the saved palette as the parser creates the page, before deferred scripts run.
+  applyTheme();
+  if (document.body) {
+    sync();
+  } else {
+    const observer = new MutationObserver(() => {
+      if (!document.body) return;
+      observer.disconnect();
+      applyTheme();
+    });
+    observer.observe(root, { childList: true });
+    document.addEventListener('DOMContentLoaded', sync, { once: true });
+  }
   // One capture handler owns the preference, avoiding duplicate legacy page toggles.
   document.addEventListener('click', event => {
-    if (!event.target.closest('#themeSwitchBtn,#themeButton,#publicThemeButton,[data-ui-theme]')) return;
+    if (!event.target.closest(themeButtons)) return;
     event.preventDefault(); event.stopImmediatePropagation();
     try { localStorage.setItem('clipflow-theme',document.body.dataset.cfTheme === 'dark' ? 'light' : 'dark'); } catch {}
     sync();
   }, true);
   document.addEventListener('clipflow-theme-sync',sync);
   addEventListener('storage', event => { if (event.key === 'clipflow-theme') sync(); });
+  addEventListener('pageshow', event => { if (event.persisted) sync(); });
 })();

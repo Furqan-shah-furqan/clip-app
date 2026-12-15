@@ -51,8 +51,15 @@
   border:0 !important; box-shadow:none !important; display:grid; place-items:center;
 }
 body.home-page .home-main-container { position:relative; padding:var(--length-10px) !important; }
-body.home-page .home-topbar { position:absolute; inset:var(--length-10px) auto auto var(--length-10px); padding:0 !important; }
-body.home-page .home-content-scroll { padding:var(--length-45px) 0 var(--length-10px) !important; }
+body.home-page .home-topbar {
+  width: 100%;
+  max-width: var(--length-1040px);
+  min-height: var(--ui-back-size);
+  height: auto;
+  margin: 0 auto var(--ui-space-2);
+  padding: 0 !important;
+  border: 0 !important;
+}
 body.home-page .hero-reference { padding-top:0; }
 body.home-page .cf-back-control { display:none; }
 :root body[data-cf-theme] .hero-reference .clip-card-wrap { background:var(--cf-inverse); color:var(--cf-on-inverse); }
@@ -595,8 +602,20 @@ body.home-page #expectedOutputCard :is(.clip-card,.smart-clip-card,.smart-clip-m
 :root body[data-cf-theme=light] { --cf-bg:var(--palette-cream); --cf-surface:var(--palette-cream); --cf-ink:var(--palette-ink); --cf-muted:var(--palette-night); }
 
 /* Dashboard reference: warm paper by day, tinted charcoal by night. */
+:root {
+  --cf-paper: #f8f6f1;
+  --cf-charcoal: #201c1a;
+}
+:root[data-cf-theme] {
+  background-color: var(--cf-paper);
+  color-scheme: light;
+}
+:root[data-cf-theme="dark"] {
+  background-color: var(--cf-charcoal);
+  color-scheme: dark;
+}
 :root body[data-cf-theme] {
-  --cf-bg: #201c1a;
+  --cf-bg: var(--cf-charcoal);
   --cf-surface: #2c2522;
   --cf-raised: #382e29;
   --cf-ink: #f8ecdf;
@@ -619,9 +638,9 @@ body.home-page #expectedOutputCard :is(.clip-card,.smart-clip-card,.smart-clip-m
   --ui-live-gradient: var(--ui-accent-soft);
 }
 :root body[data-cf-theme="light"] {
-  --cf-bg: #fff1e3;
-  --cf-surface: #fffaf5;
-  --cf-raised: #f5e9dd;
+  --cf-bg: var(--cf-paper);
+  --cf-surface: #fdfbf7;
+  --cf-raised: #f1ede5;
   --cf-ink: #29211e;
   --cf-muted: #66544a;
   --cf-inverse: var(--cf-raised);

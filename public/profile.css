@@ -12,7 +12,7 @@ body.profile-page::-webkit-scrollbar {
 .profile-page .profile-header {
   justify-content: flex-start;
   min-height: 64px;
-  max-width: 1064px;
+  max-width: 960px;
   margin: 0 auto;
   padding: 12px 24px;
   gap: 12px;

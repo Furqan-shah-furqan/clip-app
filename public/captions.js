@@ -150,7 +150,6 @@ let realtimeShouldPersistSegments = false;
 
 // DOM refs
 let themeSwitchBtn, themeToggle, modePill, backBtn, saveAndBackBtn, publishNavBtn;
-let clipTitleDisplay;
 let captionVideo, captionVideoWrap, captionOverlay, captionOverlayText, captionDragHandle;
 let captionSubjectCanvas, subjectSegmentationInstance = null;
 let videoPlayOverlayBtn, videoControlsBar, barPlayBtn, videoScrubberTrack, videoScrubberProgress, videoTimeDisplay;
@@ -189,7 +188,6 @@ function cacheDom() {
   backBtn = document.getElementById("backBtn");
   saveAndBackBtn = document.getElementById("saveAndBackBtn");
   publishNavBtn = document.getElementById("publishNavBtn");
-  clipTitleDisplay = document.getElementById("clipTitleDisplay");
   captionVideo = document.getElementById("captionVideo");
   captionVideoWrap = document.getElementById("captionVideoWrap");
   videoPlayOverlayBtn = document.getElementById("videoPlayOverlayBtn");
@@ -3918,8 +3916,9 @@ async function buildCaptionedClipForPublish() {
     title:
       editorState.clip.title ||
       editorState.clip.fileName ||
-      clipTitleDisplay?.textContent ||
-      captionedFileName,
+      editorState.clip.hook ||
+      editorState.clip.originalName ||
+      `Clip #${editorState.clipIndex + 1}`,
     fileName: captionedFileName,
     filename: captionedFileName,
     previewUrl: captionedUrl,
@@ -3954,7 +3953,6 @@ async function goToPublishCenter() {
     const draftTitle =
       captionedClip.title ||
       captionedClip.fileName ||
-      clipTitleDisplay?.textContent ||
       "YouTube Short";
 
     const draftCaption = editorState.segments
@@ -4577,15 +4575,6 @@ async function init() {
   }
 
   editorState.style = normalizeStyle(editorState.style);
-
-  if (clipTitleDisplay) {
-    clipTitleDisplay.textContent =
-      session.clip.title ||
-      session.clip.hook ||
-      session.clip.fileName ||
-      session.clip.originalName ||
-      `Clip #${editorState.clipIndex + 1}`;
-  }
 
   populateStyleControls();
   applyStyleToOverlay();
