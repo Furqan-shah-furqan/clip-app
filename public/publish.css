@@ -90,7 +90,7 @@ input[type="submit"],
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--length-24px);
+  padding-inline: var(--length-5px);
   gap: var(--length-16px);
   flex-shrink: 0;
 }
@@ -845,10 +845,6 @@ textarea {
 }
 
 @media (max-width: 580px) {
-  .publish-topbar {
-    padding: 0 var(--length-16px);
-  }
-
   .status-grid {
     grid-template-columns: 1fr;
     height: auto;

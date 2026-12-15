@@ -84,10 +84,30 @@ body[data-cf-theme] .ce-card { overflow:auto; }
 @media(max-width:899px) { .ui-public-header { max-width:var(--length-100percent); padding:var(--ui-space-4); flex-wrap:wrap; } .ui-public-header nav { gap:var(--ui-space-2); } body[data-cf-theme] :is(.publish-main-container,.home-main-container,.ce-main-container) { max-width:var(--length-100percent); } }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; animation:none !important; transition:color 160ms var(--ui-ease),background-color 160ms var(--ui-ease),opacity 160ms var(--ui-ease) !important; } }
 
-/* Monitor geometry: 25vh + 2vh gap + 70vh, with scrolling confined to sections. */
-:root body.creator-monitor-page { height:var(--length-100dvh); overflow:hidden; }
-:root body.creator-monitor-page .creator-main { display:grid !important; grid-template-columns:minmax(0,1fr) !important; grid-template-rows:var(--length-25dvh) var(--length-70dvh) !important; gap:var(--length-2dvh) !important; height:var(--length-97dvh) !important; width:var(--ui-content-width) !important; max-width:none !important; margin:var(--length-1point-5dvh) auto !important; padding:0 !important; flex:none; min-height:0; }
-:root body.creator-monitor-page .workspace-sidebar-toggle { position:fixed; top:var(--ui-space-4); left:var(--ui-space-4); z-index:40; }
+/* Keep the Creator Monitor menu and cards on the same content rails. */
+:root body.creator-monitor-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+  height: 100dvh;
+  padding-block: var(--ui-space-2);
+  overflow: hidden;
+}
+:root body.creator-monitor-page :is(.creator-topbar, .creator-main) {
+  width: var(--ui-content-width);
+  max-width: none;
+  margin: 0 auto;
+  padding: 0 !important;
+}
+:root body.creator-monitor-page .creator-topbar { min-height: var(--ui-back-size); border: 0; flex-shrink: 0; }
+:root body.creator-monitor-page .creator-main {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 25fr) minmax(0, 70fr);
+  gap: var(--length-2dvh);
+  flex: 1;
+  min-height: 0;
+}
 :root body.creator-monitor-page .creator-add-card { display:grid; grid-template-columns:minmax(var(--length-150px),.8fr) minmax(var(--length-200px),1.6fr) minmax(var(--length-210px),1fr); gap:var(--ui-space-3); align-items:center; height:var(--length-100percent); min-height:0; padding:var(--ui-space-6); position:relative; box-sizing:border-box; overflow:auto; }
 .creator-add-card .creator-section-heading { display:block; margin:0; }
 .creator-add-card .creator-form { display:contents; }
@@ -132,9 +152,9 @@ body[data-cf-theme] .ce-card { overflow:auto; }
 :root body[data-cf-theme] .workspace-sidebar-link[aria-current=page]::after { background:var(--palette-cream); }
 :root body.creator-monitor-page .creator-pagination { margin:0; padding:0; }
 @media(max-width:899px) {
-  :root body.creator-monitor-page .creator-main { width:calc(var(--length-100vw) - var(--ui-space-4) * 2) !important; grid-template-rows:var(--length-35dvh) var(--length-60dvh) !important; }
+  :root body.creator-monitor-page { --ui-content-width: calc(100% - var(--ui-space-4) * 2); }
+  :root body.creator-monitor-page .creator-main { grid-template-rows: minmax(0, 35fr) minmax(0, 60fr); }
   :root body.creator-monitor-page .creator-add-card { display:flex; flex-direction:column; align-items:stretch; gap:var(--ui-space-2); padding:var(--ui-space-4); }
-  .creator-add-card .creator-section-heading { padding-left:var(--ui-back-size); }
   .creator-add-card .creator-form { display:flex; flex-direction:column; gap:var(--ui-space-2); }
   .creator-add-actions { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
   :root body.creator-monitor-page .creator-list-section { padding:var(--ui-space-4); }
@@ -221,9 +241,6 @@ body[data-cf-theme][data-input-mode=keyboard] *,body[data-cf-theme][data-input-m
 :root body.home-page #viewGenerate.is-active { gap: 16px; }
 :root body.home-page #expectedOutputCard .created-clips-strip-head { top: 8px; left: 16px; }
 :root body.publish-page :is(.publish-workspace, .publish-col-left, .status-grid) { gap: 8px; }
-@media (max-width: 899px) {
-  :root body.home-page #viewGenerate.is-active { padding-top: 48px; }
-}
 
 /* Unslop pass 2: color. Let source and clip media carry their own colors. */
 :root body[data-cf-theme] :is(.cf-search-glow, .cf-search-dark-border, .cf-search-white, .cf-search-border, .cf-search-mask, .cf-search-pink-mask) { display: none !important; }
