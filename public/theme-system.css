@@ -603,19 +603,18 @@ body.home-page #expectedOutputCard :is(.clip-card,.smart-clip-card,.smart-clip-m
 
 /* Dashboard reference: warm paper by day, tinted charcoal by night. */
 :root {
-  --cf-paper: #f8f6f1;
-  --cf-charcoal: #201c1a;
+  --cf-canvas: #f8f6f1;
 }
 :root[data-cf-theme] {
-  background-color: var(--cf-paper);
+  background-color: var(--cf-canvas) !important;
   color-scheme: light;
 }
 :root[data-cf-theme="dark"] {
-  background-color: var(--cf-charcoal);
+  --cf-canvas: #201c1a;
   color-scheme: dark;
 }
 :root body[data-cf-theme] {
-  --cf-bg: var(--cf-charcoal);
+  --cf-bg: var(--cf-canvas);
   --cf-surface: #2c2522;
   --cf-raised: #382e29;
   --cf-ink: #f8ecdf;
@@ -638,7 +637,6 @@ body.home-page #expectedOutputCard :is(.clip-card,.smart-clip-card,.smart-clip-m
   --ui-live-gradient: var(--ui-accent-soft);
 }
 :root body[data-cf-theme="light"] {
-  --cf-bg: var(--cf-paper);
   --cf-surface: #fdfbf7;
   --cf-raised: #f1ede5;
   --cf-ink: #29211e;
