@@ -4,7 +4,7 @@ const path = require("path");
 const fs = require("fs");
 const os = require("os");
 const { pipeline } = require("node:stream/promises");
-const { openClip } = require("../services/storage/supabaseClipStorage");
+const { isConfigured: hasStoredClips, isStoredClipName, openClip } = require("../services/storage/supabaseClipStorage");
 const crypto = require("crypto");
 const { spawn } = require("child_process");
 const {
@@ -66,9 +66,8 @@ function getFileStamp(filePath) {
     .slice(0, 12);
 }
 
-function getArtifactPaths(videoPath) {
+function getArtifactPaths(videoPath, stamp = getFileStamp(videoPath)) {
   const parsed = path.parse(path.basename(videoPath));
-  const stamp = getFileStamp(videoPath);
   return {
     wavPath: path.join(captionsDir, `${parsed.name}-${stamp}.wav`),
     vttPath: path.join(captionsDir, `${parsed.name}-${stamp}.vtt`),
@@ -161,10 +160,10 @@ function readExistingSegments(jsonPath) {
   } catch { return []; }
 }
 
-async function ensureCaptionFiles(videoPath) {
+async function ensureCaptionFiles(videoPath, stamp) {
   ensureDir(captionsDir);
 
-  const { wavPath, vttPath, jsonPath } = getArtifactPaths(videoPath);
+  const { wavPath, vttPath, jsonPath } = getArtifactPaths(videoPath, stamp);
 
   if (fs.existsSync(vttPath) && fs.existsSync(jsonPath)) {
     const segments = readExistingSegments(jsonPath);
@@ -183,9 +182,48 @@ async function ensureCaptionFiles(videoPath) {
   }
 }
 
+function storedCaptionNames(userId, candidates) {
+  if (!userId || !hasStoredClips()) return [];
+  return [...new Set(candidates.filter(value => typeof value === "string").map(safeBaseName).filter(isStoredClipName))];
+}
+
+async function withStoredCaptionSource(userId, names, useFile) {
+  for (const name of names) {
+    const signal = AbortSignal.timeout(60000);
+    const stored = await openClip(userId, name, { signal });
+    if (!stored) continue;
+    let sourceDir;
+    try {
+      sourceDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "clipflow-caption-"));
+      const localFile = path.join(sourceDir, name);
+      await pipeline(stored.data, fs.createWriteStream(localFile), { signal });
+      return await useFile(localFile, name);
+    } finally {
+      stored.data.destroy();
+      if (sourceDir) await fs.promises.rm(sourceDir, { recursive: true, force: true });
+    }
+  }
+  return null;
+}
+
+const missingCaptionSource = "Clip file is unavailable. Reopen the saved project or regenerate the clip, then click Sync Audio.";
+const captionModel = () => process.env.WHISPER_MODEL || "base";
+
 const captionJobs = createCaptionJobQueue({
-  run: async input => ensureCaptionFiles(input.videoPath || await restoreCaptionSource(input.remoteUrl)),
-  getKey: input => input.videoPath ? getFileStamp(input.videoPath) : `remote|${input.remoteUrl}|${process.env.WHISPER_MODEL || "base"}`,
+  run: async ({ videoPath, remoteUrl, userId, storedNames }) => {
+    if (videoPath) return ensureCaptionFiles(videoPath);
+    if (storedNames?.length) {
+      const result = await withStoredCaptionSource(userId, storedNames, (localFile, name) => {
+        const stamp = crypto.createHash("sha256").update(`stored|${userId}|${name}|${captionModel()}`).digest("hex").slice(0, 12);
+        return ensureCaptionFiles(localFile, stamp);
+      });
+      if (result) return result;
+    }
+    if (remoteUrl) return ensureCaptionFiles(await restoreCaptionSource(remoteUrl));
+    throw new Error(missingCaptionSource);
+  },
+  getKey: ({ videoPath, remoteUrl, userId, storedNames }) => videoPath ? getFileStamp(videoPath) :
+    JSON.stringify([userId, storedNames, remoteUrl, captionModel()]),
 });
 function jobResponse(job) {
   return {
@@ -270,10 +308,12 @@ router.post("/preview", async (req, res) => {
     }
     const resolvedVideoPath = candidates.filter(v => typeof v === "string").map(resolveInputVideo).find(Boolean);
     const remoteUrl = candidates.map(allowedCaptionSource).find(Boolean);
-    if (!resolvedVideoPath && !remoteUrl) {
-      return res.status(404).json({ error: "Clip file is no longer on this server. Re-upload or regenerate the clip, then sync captions again." });
+    const userId = req.user?.id;
+    const storedNames = storedCaptionNames(userId, candidates);
+    if (!resolvedVideoPath && !remoteUrl && !storedNames.length) {
+      return res.status(404).json({ error: missingCaptionSource });
     }
-    const job = captionJobs.start({ videoPath: resolvedVideoPath, remoteUrl });
+    const job = captionJobs.start({ videoPath: resolvedVideoPath, remoteUrl, userId, storedNames });
     if (body.async !== true) await job.promise; // Compatibility with older clients.
     res.set("Cache-Control", "no-store");
     return res.status(job.status === "failed" ? 500 : job.status === "completed" ? 200 : 202).json(jobResponse(job));
@@ -321,6 +361,8 @@ router.post(["/transcribe", "/api/transcribe"], async (req, res) => {
     // A supplied remote clip is authoritative; never replace it with another
     // project's video merely because both have the same numeric index.
     // If not found directly by path, check clipIndex or id
+    const userId = req.user?.id;
+    const storedNames = storedCaptionNames(userId, candidates);
     const idOrIndex =
       body.clipIndex ??
       body.index ??
@@ -328,7 +370,7 @@ router.post(["/transcribe", "/api/transcribe"], async (req, res) => {
       body.clip?.id ??
       body.clip?.index;
 
-    if (!resolvedVideoPath && !remoteUrl && idOrIndex !== undefined && idOrIndex !== null) {
+    if (!resolvedVideoPath && !remoteUrl && !storedNames.length && idOrIndex !== undefined && idOrIndex !== null) {
       const isNum = /^\d+$/.test(String(idOrIndex));
       const idx = isNum ? parseInt(idOrIndex, 10) : null;
       try {
@@ -385,15 +427,11 @@ router.post(["/transcribe", "/api/transcribe"], async (req, res) => {
       }
     }
 
-    if (!resolvedVideoPath && !remoteUrl) {
-      return res.status(404).json({
-        error: "Clip video file not found on server for transcription. Ensure video is exported or uploaded.",
-      });
+    if (!resolvedVideoPath && !remoteUrl && !storedNames.length) {
+      return res.status(404).json({ error: missingCaptionSource });
     }
 
-    const targetVideo = resolvedVideoPath || (await restoreCaptionSource(remoteUrl));
-    console.log(`[Captions] Running Whisper transcription on: ${targetVideo}`);
-    const job = captionJobs.start({ videoPath: targetVideo });
+    const job = captionJobs.start({ videoPath: resolvedVideoPath, remoteUrl, userId, storedNames });
     await job.promise;
     if (job.status === "failed") throw new Error(job.error);
     const result = job.result;
@@ -458,40 +496,20 @@ async function resolveBurnVideo(clip, videoUrl) {
 }
 
 async function renderCaptionedClip({ clip, videoUrl, segments, style, userId }) {
-  let sourceDir;
-  try {
-    let inputPath = await resolveBurnVideo(clip, videoUrl);
-    if (!inputPath && userId) {
-      const names = new Set(burnVideoCandidates(clip, videoUrl).map(safeBaseName));
-      for (const name of names) {
-        if (!name.startsWith("smart_clip_")) continue;
-        const signal = AbortSignal.timeout(60000);
-        const stored = await openClip(userId, name, { signal });
-        if (!stored) continue;
-        try {
-          sourceDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "clipflow-caption-"));
-          inputPath = path.join(sourceDir, name);
-          await pipeline(stored.data, fs.createWriteStream(inputPath), { signal });
-        } finally {
-          stored.data.destroy();
-        }
-        break;
-      }
-    }
-    if (!inputPath) throw new Error("Source video for this caption export is unavailable.");
+  const burn = inputPath => burnSubtitles({ inputPath, segments, style });
+  const inputPath = await resolveBurnVideo(clip, videoUrl);
+  const result = inputPath ? await burn(inputPath) :
+    await withStoredCaptionSource(userId, storedCaptionNames(userId, burnVideoCandidates(clip, videoUrl)), burn);
+  if (!result) throw new Error("Source video for this caption export is unavailable.");
 
-    const result = await burnSubtitles({ inputPath, segments, style });
-    return {
-      success: true,
-      fileName: result.fileName,
-      outputPath: result.outputPath,
-      downloadUrl: `/api/files/download/${result.fileName}`,
-      directUrl: `/exports/${result.fileName}`,
-      renderer: "ass-burn",
-    };
-  } finally {
-    if (sourceDir) await fs.promises.rm(sourceDir, { recursive: true, force: true });
-  }
+  return {
+    success: true,
+    fileName: result.fileName,
+    outputPath: result.outputPath,
+    downloadUrl: `/api/files/download/${result.fileName}`,
+    directUrl: `/exports/${result.fileName}`,
+    renderer: "ass-burn",
+  };
 }
 
 const burnJobs = createCaptionJobQueue({
@@ -637,12 +655,14 @@ function registerCaptionStream(wss) {
         }
 
         const remoteUrl = [requestedPath, payload.url].map(allowedCaptionSource).find(Boolean);
-        if (!resolvedVideoPath && !remoteUrl) {
-          ws.send(JSON.stringify({ error: "Input video file not found for realtime captions" }));
+        const userId = request.user?.id;
+        const storedNames = storedCaptionNames(userId, [requestedPath]);
+        if (!resolvedVideoPath && !remoteUrl && !storedNames.length) {
+          ws.send(JSON.stringify({ error: missingCaptionSource }));
           return;
         }
 
-        const job = captionJobs.start({ videoPath: resolvedVideoPath, remoteUrl });
+        const job = captionJobs.start({ videoPath: resolvedVideoPath, remoteUrl, userId, storedNames });
         await job.promise;
         if (job.status === "failed") throw new Error(job.error);
         await streamPseudoRealtime(ws, job.result.segments || []);
