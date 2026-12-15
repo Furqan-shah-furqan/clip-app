@@ -3699,6 +3699,12 @@ async function waitForCaptionExport(data) {
   return data;
 }
 
+async function ensureCaptionsForExport() {
+  flushRealtimeSegment();
+  if (!editorState.segments.length) await syncAudioTranscript();
+  if (!editorState.segments.length) throw new Error("No speech captions were generated. Use Sync Audio or add a caption in the editor.");
+}
+
 async function exportCaptionedVideo() {
   if (!editorState.clip) {
     alert("No clip loaded.");
@@ -3708,13 +3714,6 @@ async function exportCaptionedVideo() {
   const sourceUrl = getClipSource(editorState.clip);
   if (!sourceUrl) {
     alert("Video source not found.");
-    return;
-  }
-
-  flushRealtimeSegment();
-
-  if (!editorState.segments.length) {
-    alert("No captions available.");
     return;
   }
 
@@ -3728,6 +3727,7 @@ async function exportCaptionedVideo() {
     }
 
     document.activeElement?.blur(); finishCaptionEdit();
+    await ensureCaptionsForExport();
     syncStyleFromControls();
 
     const normalizedStyle = normalizeStyle(editorState.style);
@@ -3850,11 +3850,7 @@ async function buildCaptionedClipForPublish() {
     throw new Error("Video source not found.");
   }
 
-  flushRealtimeSegment();
-
-  if (!editorState.segments.length) {
-    throw new Error("No captions available.");
-  }
+  await ensureCaptionsForExport();
 
   syncStyleFromControls();
   persistCaptions();

@@ -132,11 +132,28 @@ test('caption routes: real FFmpeg extraction, stub ASR, polling, cache isolation
   const previousPython = process.env.PYTHON_PATH;
   process.env.PYTHON_PATH = fakePython;
   const filename = path.join(root,'server/routes/captions.js');
-  const context = vm.createContext({require:createRequire(filename),module:{exports:{}},process,console,URL,setTimeout,clearTimeout});
+  const realRequire = createRequire(filename);
+  const storedName = 'smart_clip_caption_test.mp4';
+  let storedReads = 0;
+  const storage = {
+    isConfigured: () => true,
+    isStoredClipName: name => name === storedName,
+    openClip: async (owner, name) => {
+      if (owner !== 'owner' || name !== storedName) return null;
+      storedReads++;
+      return { data: fs.createReadStream(video) };
+    },
+  };
+  const context = vm.createContext({
+    require: name => name === '../services/storage/supabaseClipStorage' ? storage : realRequire(name),
+    module:{exports:{}},process,console,URL,AbortSignal,setTimeout,clearTimeout,
+  });
   vm.runInContext(fs.readFileSync(filename,'utf8')+'\nmodule.exports.testHelpers={getFileStamp,getArtifactPaths,runCommand,safeBaseName};', context);
   const {router,testHelpers:h} = context.module.exports;
   const express = require('express');
-  const app = express(); app.use(express.json()); app.use('/api/captions',router);
+  const app = express(); app.use(express.json());
+  app.use((req,res,next) => { if (req.headers['qa-owner']) req.user = {id:req.headers['qa-owner']}; next(); });
+  app.use('/api/captions',router);
   const server = await new Promise(resolve => {const srv=app.listen(0,'127.0.0.1',()=>resolve(srv));});
   const origin = `http://127.0.0.1:${server.address().port}`;
   const video = path.join(dir,'clip.mp4');
@@ -171,6 +188,24 @@ test('caption routes: real FFmpeg extraction, stub ASR, polling, cache isolation
   assert.deepEqual(direct.segments,job.segments);
   assert.equal(direct.timeline,'clip'); assert.equal(direct.timestampUnit,'seconds');
   assert.equal(fs.readFileSync(countPath,'utf8'),'1');
+
+  const storedUrl = '/api/files/download/' + storedName;
+  const postStored = owner => fetch(origin + '/api/captions/preview', {
+    method:'POST', headers:{'Content-Type':'application/json','qa-owner':owner},
+    body:JSON.stringify({inputPath:storedUrl}),
+  });
+  assert.equal((await post({inputPath:storedUrl})).status,404);
+  const fromStorage = await postStored('owner');
+  assert.equal(fromStorage.status,200);
+  const savedTrack = await fromStorage.json();
+  assert.deepEqual(savedTrack.segments,job.segments);
+  assert.equal((await (await postStored('owner')).json()).jobId,savedTrack.jobId);
+  assert.equal(storedReads,1);
+  const denied = await postStored('other');
+  assert.notEqual(denied.status,200);
+  assert.match((await denied.json()).error,/Clip file is unavailable/);
+  fs.rmSync(path.join(root,savedTrack.trackUrl),{force:true});
+  fs.rmSync(path.join(root,savedTrack.trackUrl.replace(/\.vtt$/,'.json')),{force:true});
 
   assert.equal((await post({inputPath:'/missing.mp4',async:true})).status,404);
   assert.equal((await fetch(origin+'/api/captions/jobs/expired')).status,404);
@@ -305,4 +340,21 @@ test('temporary polling interruption reconnects to the same job without duplicat
   vm.runInContext(source,context);
   const data=await context.ClipCaptionClient.generate({inputPath:'clip.mp4'});
   assert.equal(data.segments[0].start,20);assert.equal(starts,1);assert.equal(polls,3);
+});
+
+test('publishing waits for captions and keeps the transcription failure message', async () => {
+  let finish;
+  const editorState = { segments: [] };
+  const h = editorFunctions(['ensureCaptionsForExport'], {
+    editorState, flushRealtimeSegment: () => {},
+    syncAudioTranscript: () => new Promise(resolve => { finish = resolve; }),
+  });
+  const ready = h.ensureCaptionsForExport();
+  assert.deepEqual(editorState.segments, []);
+  editorState.segments.push({ text:'Spoken caption' });
+  finish();
+  await ready;
+  editorState.segments = [];
+  h.syncAudioTranscript = async () => { throw new Error('No speech detected in this clip.'); };
+  await assert.rejects(h.ensureCaptionsForExport(), /No speech detected/);
 });

@@ -88,4 +88,4 @@ async function deleteOwnerClips(userId) {
   }
 }
 
-module.exports = { isConfigured, isCaptionedClipName, uploadClip, openClip, deleteOwnerClips };
+module.exports = { isConfigured, isCaptionedClipName, isStoredClipName, uploadClip, openClip, deleteOwnerClips };
