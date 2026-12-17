@@ -6,12 +6,17 @@
   const status = document.getElementById("creatorStatus");
   const setup = document.getElementById("creatorSetup");
   const list = document.getElementById("creatorList");
+  const picker = document.getElementById("creatorPicker");
+  const pagination = document.getElementById("creatorPagination");
+  const previous = document.getElementById("creatorPrev");
+  const next = document.getElementById("creatorNext");
+  const pageLabel = document.getElementById("creatorPage");
   const count = document.getElementById("creatorCount");
   let channels = [];
   let accounts = [];
   let page = 0;
-  document.getElementById("creatorPrev").onclick = () => { page = Math.max(0, page - 1); draw(); };
-  document.getElementById("creatorNext").onclick = () => { page = Math.min(channels.length - 1, page + 1); draw(); };
+  previous.onclick = () => selectCreator(page - 1);
+  next.onclick = () => selectCreator(page + 1);
   let setupReady = true;
 
   const request = async (url, options = {}) => {
@@ -247,18 +252,43 @@
   const draw = () => {
     count.textContent = `${channels.length} / 20`;
     list.replaceChildren();
+    const focusedCreator = picker.contains(document.activeElement) ? document.activeElement.dataset.creatorId : null;
+    picker.replaceChildren();
+    picker.hidden = channels.length < 2;
+    pagination.hidden = picker.hidden;
     if (!channels.length) {
       const empty = make("div", "creator-empty");
-      empty.append(make("strong", "", "No creators monitored yet"), make("span", "", "Add a channel above. New uploads will appear here as ClipFlow queues their clips."));
+      const add = make("button", "creator-action", "Add a channel");
+      add.type = "button";
+      add.disabled = !setupReady;
+      add.onclick = () => input.focus();
+      empty.append(make("strong", "", "No creators monitored yet"), make("span", "", "Add a YouTube channel to see new uploads and generated clips here."), add);
       list.append(empty);
       return;
     }
     page = Math.min(page, Math.max(0, channels.length - 1));
-    document.getElementById("creatorPrev").disabled = page === 0;
-    document.getElementById("creatorNext").disabled = page >= channels.length - 1;
-    document.getElementById("creatorPage").textContent = `${page + 1} / ${channels.length}`;
+    if (!picker.hidden) {
+      channels.forEach((channel, index) => {
+        const button = make("button", "creator-pick", channel.title || "YouTube channel");
+        button.type = "button";
+        button.dataset.creatorId = channel.id;
+        if (index === page) button.setAttribute("aria-current", "true");
+        button.onclick = () => selectCreator(index);
+        picker.append(button);
+        if (channel.id === focusedCreator) button.focus({ preventScroll: true });
+      });
+    }
+    previous.disabled = page === 0;
+    next.disabled = page >= channels.length - 1;
+    pageLabel.textContent = `${page + 1} / ${channels.length}`;
     list.append(renderChannel(channels[page]));
   };
+  function selectCreator(index) {
+    page = Math.max(0, Math.min(index, channels.length - 1));
+    draw();
+    list.scrollTop = 0;
+    picker.children[page]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
   const load = async () => {
     list.setAttribute("aria-busy", "true");
     try {
@@ -274,7 +304,17 @@
       draw();
       if (!status.classList.contains("is-error")) status.textContent = "";
     } catch (error) {
-      list.replaceChildren(make("div", "creator-empty", error.message));
+      picker.hidden = true;
+      pagination.hidden = true;
+      const failed = make("div", "creator-empty");
+      const retry = make("button", "creator-action", "Try again");
+      retry.type = "button";
+      retry.onclick = () => {
+        retry.disabled = true;
+        load();
+      };
+      failed.append(make("strong", "", "Couldn’t load creators"), make("span", "", error.message), retry);
+      list.replaceChildren(failed);
     } finally { list.removeAttribute("aria-busy"); }
   };
   const showError = message => { status.textContent = message; status.classList.add("is-error"); };
@@ -293,7 +333,6 @@
       if (error.channelId) await load();
     } finally { submit.disabled = !setupReady; }
   });
-  document.getElementById("refreshCreators").addEventListener("click", load);
   list.addEventListener('submit', async event => {
     const testForm = event.target.closest('form[data-test-channel]');
     if (testForm) {

@@ -6,15 +6,15 @@
     <meta name="description" content="Monitor YouTube creators and automatically queue clips from new uploads in ClipFlow Studio." />
     <title>Creator Monitor · ClipFlow Studio</title>
     <link rel="stylesheet" href="/customer.css" />
-    <link rel="stylesheet" href="/creator-monitor.css?v=part3-auto-post-1" />
+    <link rel="stylesheet" href="/creator-monitor.css?v=creator-layout" />
     <link rel="stylesheet" href="/clipflow-input.css?v=20261125" />
     <link rel="stylesheet" href="/workspace-sidebar.css?v=design-2" />
     <script src="/customer.js" defer></script>
     <script src="/public-site.js" defer></script>
     <script src="/workspace-sidebar.js?v=design-2" defer></script>
-    <script src="/creator-monitor.js?v=part3-auto-post-1" defer></script>
+    <script src="/creator-monitor.js?v=creator-layout" defer></script>
   <link rel="stylesheet" href="/theme-system.css?v=paper-2"><link rel="stylesheet" href="/dropdowns.css?v=design-2">
-<link rel="stylesheet" href="/ui-kit.css?v=profile-connections-1">
+<link rel="stylesheet" href="/ui-kit.css?v=creator-layout">
 <script src="/dropdowns.js?v=design-2" defer></script>
 <script src="/ui-kit.js?v=design-2" defer></script>
 <link rel="stylesheet" href="/studio-motion.css?v=page-layout">
@@ -26,10 +26,7 @@
 
       <section class="creator-add-card" aria-labelledby="addCreatorTitle">
         <div class="creator-section-heading">
-          <div>
-
-            <h2 id="addCreatorTitle">Monitor a channel</h2>
-          </div>
+          <h2 id="addCreatorTitle">Monitor a channel</h2>
           <span class="creator-count" id="creatorCount">0 / 20</span>
         </div>
         <form id="creatorForm" class="creator-form">
@@ -48,7 +45,7 @@
               <span class="cf-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg></span>
             </div>
           </div>
-          <div class="creator-add-actions"><label class="creator-live-option"><input type="checkbox" id="creatorLiveEnabled" /> Also clip while this creator is live</label><button class="creator-primary" id="addCreatorButton" type="submit">Start monitoring</button></div>
+          <div class="creator-add-actions"><label class="creator-live-option"><input type="checkbox" id="creatorLiveEnabled" /> Clip live streams</label><button class="creator-primary" id="addCreatorButton" type="submit">Start monitoring</button></div>
         </form>
 
         <p class="creator-form-note">Channel links, @handles, and public video links work. Existing videos are skipped; only new uploads start clipping.</p>
@@ -56,18 +53,18 @@
         <p class="creator-status" id="creatorStatus" role="status" aria-live="polite"></p>
       </section>
 
-      <section id="recentUploads" class="creator-list-section" aria-labelledby="monitoredTitle">
-        <div class="creator-section-heading">
-          <div>
-            <p class="creator-kicker">Your workspace</p>
-            <h2 id="monitoredTitle">Monitored creators</h2>
+      <section id="recentUploads" class="creator-list-section" aria-label="Monitored creators">
+        <div class="creator-workspace">
+          <nav class="creator-picker" id="creatorPicker" aria-label="Choose a creator" hidden></nav>
+          <div class="creator-list" id="creatorList" aria-live="polite" tabindex="0">
+            <div class="creator-empty"><strong>Loading your creators…</strong></div>
           </div>
-          <button class="creator-refresh" type="button" id="refreshCreators">Refresh list</button>
         </div>
-        <div class="creator-list" id="creatorList" aria-live="polite">
-          <div class="creator-empty"><strong>Loading your creators…</strong><span>Your monitoring list will appear here.</span></div>
-        </div>
-        <nav class="creator-pagination" aria-label="Creator pages"><button id="creatorPrev" type="button">Previous</button><span id="creatorPage"></span><button id="creatorNext" type="button">Next</button></nav>
+        <nav class="creator-pagination" id="creatorPagination" aria-label="Creator pages" hidden>
+          <button id="creatorPrev" type="button">Previous</button>
+          <span id="creatorPage" aria-live="polite"></span>
+          <button id="creatorNext" type="button">Next</button>
+        </nav>
       </section>
 
       <p hidden class="creator-scope-note">New uploads and optional live sections are clipped automatically. Automatic posting is optional for each creator.</p>
