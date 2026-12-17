@@ -51,15 +51,7 @@
   border:0 !important; box-shadow:none !important; display:grid; place-items:center;
 }
 body.home-page .home-main-container { position:relative; padding:var(--length-10px) !important; }
-body.home-page .home-topbar {
-  width: 100%;
-  max-width: var(--length-1040px);
-  min-height: var(--ui-back-size);
-  height: auto;
-  margin: 0 auto var(--ui-space-2);
-  padding: 0 !important;
-  border: 0 !important;
-}
+body.home-page .home-topbar { position:absolute; inset:var(--length-10px) auto auto var(--length-10px); padding:0 !important; }
 body.home-page .hero-reference { padding-top:0; }
 body.home-page .cf-back-control { display:none; }
 :root body[data-cf-theme] .hero-reference .clip-card-wrap { background:var(--cf-inverse); color:var(--cf-on-inverse); }
