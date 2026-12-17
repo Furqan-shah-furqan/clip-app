@@ -25,6 +25,11 @@ test("generated and captioned clips use private owner paths for upload, range re
       assert.equal(options.maxRedirects, 0);
       return {
         async post(url, body, request) {
+          if (url.startsWith("/object/sign/")) {
+            assert.equal(body.expiresIn, 3600);
+            const key = url.slice("/object/sign/clipflow-media/".length);
+            return { data: { signedURL: objects.has(key) ? url + "?token=temporary" : "https://unexpected.example/?token=temporary" } };
+          }
           if (url === "/object/list/clipflow-media") {
             const prefix = body.prefix + "/";
             return { data: [...objects.keys()].filter(key => key.startsWith(prefix))
@@ -65,6 +70,8 @@ test("generated and captioned clips use private owner paths for upload, range re
     await fs.promises.writeFile(captionedPath, clip);
     await storage.uploadClip("owner", captionedPath, { upsert: true });
     assert.deepEqual(objects.get(`clips/owner/${captionedName}`), clip);
+    assert.equal(await storage.signClip("owner", captionedName), `https://example.supabase.co/storage/v1/object/sign/clipflow-media/clips/owner/${captionedName}?token=temporary`);
+    await assert.rejects(storage.signClip("other", captionedName), /private clip could not be made available/);
     assert.equal(await storage.openClip("other", captionedName), null);
     await fs.promises.unlink(filePath);
     const response = await storage.openClip("owner", fileName, { range: "bytes=0-3" });

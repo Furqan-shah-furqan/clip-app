@@ -5,7 +5,10 @@ const prisma = require("../lib/prisma");
 const customerAuth = require("../middleware/customerAuth");
 const { addGenerationJob } = require("../queue/generationQueue");
 const { handleLiveVideo, checkLiveChannel, queueLiveCapture } = require("../services/creatorLiveService");
-const { saveAutoPostSettings, reconcileAutoPosts } = require("../services/creatorAutoPostService");
+const { saveAutoPostSettings, reconcileAutoPosts, queueCreatorAutoPosts } = require("../services/creatorAutoPostService");
+const { captionCreatorClip } = require("../services/creatorCaptionService");
+const { createCaptionJobQueue } = require("../services/captionJobService");
+const { getPresetById } = require("../../public/captionPresets");
 
 const HUB_URL = "https://pubsubhubbub.appspot.com/subscribe";
 const HUB_LEASE_SECONDS = 432000;
@@ -15,6 +18,27 @@ const router = express.Router();
 let renewalTimer;
 let uploadPollTimer;
 let uploadPollRunning = false;
+const captionJobs = createCaptionJobQueue({
+  getKey: () => crypto.randomUUID(),
+  run: async ({ userId, channelId, generationJobId, preference }) => {
+    await getOwnedChannel(userId, channelId);
+    const generation = await prisma.generationJob.findFirst({ where: { id: generationJobId, userId, status: "COMPLETED" } });
+    if (!generation) throw new Error("The original generation is unavailable.");
+    const clips = [];
+    for (const [index, clip] of generation.resultJson.clips.entries()) {
+      clips.push(await captionCreatorClip(clip, { userId, jobId: generationJobId, index, preference }));
+    }
+    await getOwnedChannel(userId, channelId);
+    await prisma.generationJob.update({
+      where: { id: generationJobId },
+      data: { resultJson: { ...generation.resultJson, clips, creatorCaptionPreset: preference }, autoPostProcessedAt: null },
+    });
+    await queueCreatorAutoPosts(generationJobId).catch(error => {
+      console.warn("[CreatorMonitor] Captioned clip posting will be retried:", error.code || "AUTO_POST_FAILED");
+    });
+  },
+});
+const captionJobsByGeneration = new Map();
 
 router.use((req, res, next) => {
   if (!customerAuth.enabled()) return res.status(503).json({ error: "Enable ClipFlow customer accounts before monitoring creator channels." });
@@ -250,6 +274,7 @@ async function queueTrackedUpload(channel, tracked, {duration = 0, retry = false
         clipLengthSec:45,minDurationSec:25,maxDurationSec:90,aspectRatio:"9:16",dualView:null,
         videoDurationSec:duration,
         metadata:{title:current.title,duration,creatorChannelId:channel.id,creatorVideoId:current.id,
+          creatorCaptionPreset:channel.autoPostSettings?.captionPreset || "random",
           ...(testMode ? {creatorTestMode:true,testVideoId:current.videoId,testChannelId:channel.channelId} : {})}},
     }});
     await tx.creatorVideo.update({where:{id:current.id},data:{generationJobId:created.id,status:"QUEUEING",errorMessage:null}});
@@ -390,12 +415,15 @@ async function listChannels(userId) {
         downloadUrl: clip.downloadUrl || clip.previewUrl || clip.storageUrl || null,
         duration: Number(clip.duration) || 0,
         score: Number(clip.smartScore ?? clip.score) || 0,
+        captionPreset: clip.captionPreset || null,
+        captionError: clip.captionError || null,
       })).filter(clip => clip.downloadUrl) : [];
       return {
         ...video,
         generationJob: job ? {
           id: job.id, status: job.status, progress: job.progress,
           stage: job.stage, errorMessage: job.errorMessage, clips,
+          captionPreset: job.resultJson?.creatorCaptionPreset || null,
         } : null,
       };
     }),
@@ -552,6 +580,38 @@ router.post("/:id/videos/:videoId/retry", apiHandler(async (req, res) => {
   const queued = await queueTrackedUpload(channel,video,{retry:true});
   if (!queued) throw routeError(503,"The generation queue is unavailable. ClipFlow will retry delivery automatically.");
   res.json({ success: true });
+}));
+
+router.post("/:id/videos/:videoId/captions", apiHandler(async (req, res) => {
+  const userId = req.user.id;
+  const channel = await getOwnedChannel(userId, req.params.id);
+  const preference = req.body?.preset;
+  if (preference !== "random" && !getPresetById(preference)) throw routeError(400, "Choose a caption preset.");
+  const video = await prisma.creatorVideo.findFirst({ where: { creatorChannelId: channel.id, id: req.params.videoId } });
+  const generation = video?.generationJobId && await prisma.generationJob.findFirst({
+    where: { id: video.generationJobId, userId, status: "COMPLETED" },
+  });
+  if (!generation?.resultJson?.clips?.length) throw routeError(409, "Wait until clips are ready to choose a preset.");
+  if (captionJobsByGeneration.has(generation.id)) throw routeError(409, "Captions are already being rendered for this video.");
+  let job;
+  try {
+    job = captionJobs.start({ userId, channelId: channel.id, generationJobId: generation.id, preference });
+  } catch (error) {
+    throw routeError(error.statusCode || 500, error.message);
+  }
+  job.owner = userId;
+  job.channelId = channel.id;
+  captionJobsByGeneration.set(generation.id, job.id);
+  job.promise.finally(() => captionJobsByGeneration.delete(generation.id));
+  res.status(202).json({ id: job.id });
+}));
+
+router.get("/:id/caption-jobs/:jobId", apiHandler(async (req, res) => {
+  const channel = await getOwnedChannel(req.user.id, req.params.id);
+  const job = captionJobs.get(req.params.jobId);
+  if (job?.owner !== req.user.id || job.channelId !== channel.id) throw routeError(404, "That caption job was not found.");
+  const error = job.status === "failed" ? "Could not render all captions. Check that the clips are still available and contain speech." : null;
+  res.set("Cache-Control", "no-store").json({ status: job.status, error });
 }));
 
 async function verifyWebhook(req, res) {

@@ -72,6 +72,20 @@ async function openClip(userId, fileName, { range, signal } = {}) {
   return null;
 }
 
+async function signClip(userId, fileName) {
+  const key = objectKey(userId, fileName);
+  try {
+    const { data } = await storageClient().post(`/object/sign/${bucket}/${key}`, { expiresIn: 3600 });
+    const resource = `/object/sign/${bucket}/${key}`;
+    if (typeof data.signedURL !== "string" || !data.signedURL.startsWith(resource + "?token=")) {
+      throw new Error("Unexpected signed URL.");
+    }
+    return new URL(`/storage/v1${data.signedURL}`, process.env.SUPABASE_URL).href;
+  } catch {
+    throw new Error("The private clip could not be made available to Instagram.");
+  }
+}
+
 async function deleteOwnerClips(userId) {
   if (!isConfigured()) return;
   const prefix = ownerPrefix(userId);
@@ -88,4 +102,4 @@ async function deleteOwnerClips(userId) {
   }
 }
 
-module.exports = { isConfigured, isCaptionedClipName, isStoredClipName, uploadClip, openClip, deleteOwnerClips };
+module.exports = { isConfigured, isCaptionedClipName, isStoredClipName, uploadClip, openClip, signClip, deleteOwnerClips };

@@ -5,6 +5,7 @@
   const ripples = new WeakMap();
   const findAction = event => event.composedPath().find(node => node instanceof HTMLElement && node.matches(actions));
   const enabled = action => action && !action.matches(':disabled,[aria-disabled="true"]');
+  const dropdown = 'summary, [aria-haspopup="menu"], [aria-haspopup="listbox"], .cf-select-trigger, .cf-select-option, .cf-settings-links';
 
   // Keep all three controls in one row, including when Studio moves them into its sidebar.
   const theme = document.querySelector('.ui-theme-toggle');
@@ -72,6 +73,7 @@
     if (!hover.matches || reduced.matches) return;
     const action = findAction(event);
     if (!enabled(action) || (event.relatedTarget instanceof Node && action.contains(event.relatedTarget))) return;
+    if (action.closest(dropdown)) return;
     if (getComputedStyle(action).position === 'static') action.classList.add('ui-ripple-origin');
 
     let sweep = action.querySelector(':scope > .ui-hover-sweep');

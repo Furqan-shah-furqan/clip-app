@@ -1,6 +1,6 @@
 const { workerOptions } = require("./redisBudget");
 require("dotenv").config();
-const { Worker } = require("bullmq");
+const { Worker, UnrecoverableError } = require("bullmq");
 const { createRedisClient } = require("../lib/redis");
 const prisma = require("../lib/prisma");
 const {
@@ -19,6 +19,7 @@ const { reconcileInterruptedJobs } = require("../services/generationRecoveryServ
 const { liveJobAllowed } = require("../services/creatorLiveService");
 const { prepareLiveCapture } = require("../services/liveCaptureService");
 const { queueCreatorAutoPosts } = require("../services/creatorAutoPostService");
+const { captionCreatorClip } = require("../services/creatorCaptionService");
 const { recordActivity } = require('../services/creatorActivityService');
 const { getJobWorkspace } = require("../utils/paths");
 const fs = require("node:fs");
@@ -227,8 +228,16 @@ const generationWorker = new Worker(
         isCancelled,
       });
 
-      // 4. Handle YouTube AWAITING_UPLOAD case (only when NO clips were generated)
+      const creatorMetadata = dbJob.requestJson?.metadata;
+      const isCreatorJob = creatorMetadata?.creatorVideoId || creatorMetadata?.creatorLiveCaptureId;
+
+      // Creator uploads can be retried from the monitor when a source is unavailable.
       if (result.needsUpload && (!result.clips || result.clips.length === 0)) {
+        if (isCreatorJob) {
+          const failure = new Error(result.message || "Unable to download this creator upload.");
+          failure.code = "CREATOR_SOURCE_UNAVAILABLE";
+          throw failure;
+        }
         console.log(
           `[GenerationWorker][${generationJobId}] YouTube direct download unavailable and 0 clips generated. Setting AWAITING_UPLOAD.`
         );
@@ -246,8 +255,24 @@ const generationWorker = new Worker(
         return result;
       }
 
-      if ((dbJob.requestJson?.metadata?.creatorVideoId || dbJob.requestJson?.metadata?.creatorLiveCaptureId) && !result.clips?.length) {
+      if (isCreatorJob && !result.clips?.length) {
         throw new Error(result.message || "No clips could be generated from this creator upload.");
+      }
+      if (isCreatorJob) {
+        await onProgress(99, "Adding captions to creator clips…");
+        for (const [index, clip] of result.clips.entries()) {
+          if (await isCancelled()) throw new Error("Job cancelled by user");
+          try {
+            result.clips[index] = await captionCreatorClip(clip, {
+              userId: dbJob.userId, jobId: generationJobId, index,
+              preference: creatorMetadata.creatorCaptionPreset || "random",
+            });
+          } catch (error) {
+            clip.captionError = "Captions could not be added. Choose a caption preset on this upload to retry.";
+            console.warn(`[GenerationWorker][${generationJobId}] Creator caption failed:`, error.message);
+            await recordActivity(creatorMetadata.creatorChannelId, `${generationJobId}:caption:${index}`, "Captions need attention", clip.captionError).catch(() => {});
+          }
+        }
       }
       // 5. Success: persist results to database
       console.log(
@@ -261,7 +286,7 @@ const generationWorker = new Worker(
           progress: 100,
           stage: "Completed",
           suggestionsJson: result.suggestions || [],
-          resultJson: { clips: result.clips || [] },
+          resultJson: { clips: result.clips || [], ...(isCreatorJob ? { creatorCaptionPreset: creatorMetadata.creatorCaptionPreset || "random" } : {}) },
           completedAt: new Date(),
           errorMessage: null,
         },
@@ -286,16 +311,18 @@ const generationWorker = new Worker(
         return { cancelled: true };
       }
 
-      const cleanMsg = (dbJob.requestJson?.metadata?.creatorLiveCaptureId || dbJob.requestJson?.metadata?.creatorTestMode) && err.code === "LIVE_CAPTURE_FAILED"
+      const restricted = err.code === "LIVE_SOURCE_RESTRICTED";
+      const cleanMsg = restricted || err.code === "CREATOR_SOURCE_UNAVAILABLE" ? err.message
+        : (dbJob.requestJson?.metadata?.creatorLiveCaptureId || dbJob.requestJson?.metadata?.creatorTestMode) && err.code === "LIVE_CAPTURE_FAILED"
         ? err.message : dbJob.requestJson?.metadata?.creatorLiveCaptureId && /^P[12]\d{3}$/.test(err.code || "")
           ? "The database is temporarily unavailable. The live section will retry."
           : cleanSmartClipError(err);
       const maxAttempts = job.opts.attempts || 3;
       const currentAttempt = (job.attemptsMade || 0) + 1;
-      const isFinalAttempt = currentAttempt >= maxAttempts;
+      const isFinalAttempt = restricted || currentAttempt >= maxAttempts;
 
       if (isFinalAttempt) {
-        await recordActivity(dbJob.requestJson?.metadata?.creatorChannelId, `${generationJobId}:failed`, 'Failed', `${cleanMsg} Check the source access and retry this creator.`).catch(() => {});
+        await recordActivity(dbJob.requestJson?.metadata?.creatorChannelId, `${generationJobId}:failed`, restricted ? 'Source unavailable' : 'Failed', cleanMsg).catch(() => {});
         console.error(
           `[GenerationWorker][${generationJobId}] Final attempt ${currentAttempt}/${maxAttempts} failed: ${cleanMsg}`
         );
@@ -304,7 +331,7 @@ const generationWorker = new Worker(
           data: {
             status: "FAILED",
             errorMessage: cleanMsg.slice(0, 500),
-            stage: `Generation failed: ${cleanMsg.slice(0, 100)}`,
+            stage: restricted ? "Source restricted" : `Generation failed: ${cleanMsg.slice(0, 100)}`,
             completedAt: new Date(),
           },
         });
@@ -322,7 +349,7 @@ const generationWorker = new Worker(
         });
       }
 
-      throw err;
+      throw restricted ? new UnrecoverableError(cleanMsg) : err;
     } finally {
       if (capturedSource) fs.rmSync(capturedSource, { force: true });
       currentActiveJobId = null;

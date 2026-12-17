@@ -55,6 +55,20 @@ test('duplicate live checks queue one owned capture, then allow a later section 
   await m.api.queueLiveCapture(m.channel, video, new Date(+now + 300000)); assert.equal(m.jobs.length, 2);
 });
 
+test('a members-only stream does not keep requeuing and the next stream can run', async () => {
+  const m = monitor();
+  const video = { id: 'liveVideo01' };
+  const start = new Date('2026-11-29T12:00:01Z');
+  await m.api.queueLiveCapture(m.channel, video, start);
+  Object.assign(m.jobs[0], { status: 'FAILED', stage: 'Source restricted' });
+  await m.api.queueLiveCapture(m.channel, video, new Date(+start + 300000));
+  assert.equal(m.jobs.length, 1);
+  await m.api.queueLiveCapture(m.channel, { id: 'liveVideo02' }, new Date(+start + 300000));
+  assert.equal(m.jobs.length, 2);
+  const { lookupError } = require('../server/services/liveCaptureService');
+  assert.equal(lookupError(new Error('Join this channel to get access to members-only content')).code, 'LIVE_SOURCE_RESTRICTED');
+});
+
 test('upcoming broadcasts wait, active broadcasts queue, and sampled archives do not download again', async () => {
   const m = monitor();
   const video = { id: 'liveVideo01', snippet: { title: 'Live', liveBroadcastContent: 'upcoming' }, liveStreamingDetails: { scheduledStartTime: '2026-11-29T12:00:00Z' } };
