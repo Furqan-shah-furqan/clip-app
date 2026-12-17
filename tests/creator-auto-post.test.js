@@ -24,7 +24,10 @@ function harness() {
   const posts = [], clips = new Map(), delivered = new Set();
   let queueOffline = false, lock = Promise.resolve();
   const matches = (post, where) => (!where.creatorChannelId || post.creatorChannelId === where.creatorChannelId)
-    && (!where.status || (typeof where.status === 'string' ? post.status === where.status : where.status.in.includes(post.status)));
+    && (!where.status || (typeof where.status === 'string' ? post.status === where.status : where.status.in.includes(post.status)))
+    && (!where.id || post.id === where.id)
+    && (where.platformContainerId !== null || !post.platformContainerId)
+    && (where.platformPostId !== null || !post.platformPostId);
   const db = {
     $transaction: async fn => { const previous = lock; let unlock; lock = new Promise(resolve => unlock = resolve); await previous; try { return await fn(db); } finally { unlock(); } },
     creatorChannel: {
@@ -66,6 +69,39 @@ test('Redis delivery recovers existing posts without duplicating clips or posts'
   assert.equal(h.posts.length, 2); assert.ok(h.job.autoPostProcessedAt);
   h.offline(false); await h.api.reconcileAutoPosts(h.channel);
   assert.equal(h.delivered.size, 2); assert.equal(h.posts.length, 2); assert.equal(h.channel.autoPostError, null);
+});
+
+test('captioned owner clips schedule both destinations and restyling only changes still-queued posts', async () => {
+  const h = harness();
+  h.job.resultJson = {
+    creatorCaptionPreset: 'random',
+    clips: [
+      { title: 'First moment', captionedFileName: 'captioned_first.mp4', filePath: 'raw-first.mp4', duration: 30 },
+      { title: 'Second moment', fileName: 'smart_clip_second.mp4', captionError: 'No speech' },
+    ],
+  };
+  await h.api.queueCreatorAutoPosts(h.job.id);
+  assert.equal(h.posts.length, 2);
+  const original = h.posts[0].clipId;
+  assert.equal(h.clips.get(original).fileName, 'captioned_first.mp4');
+  assert.equal(h.clips.get(original).localPath, null);
+  assert.equal(h.clips.get(original).storageUrl, null);
+  h.posts[0].status = 'PROCESSING';
+  h.job.resultJson.clips[0].captionedFileName = 'captioned_restyled.mp4';
+  h.job.autoPostProcessedAt = null;
+  await h.api.queueCreatorAutoPosts(h.job.id);
+  assert.equal(h.posts.length, 2);
+  assert.equal(h.posts[0].clipId, original);
+  assert.equal(h.clips.get(h.posts[1].clipId).fileName, 'captioned_restyled.mp4');
+});
+
+test('posting window rounds to the next valid local slot and can cross midnight', () => {
+  const { nextPostingTime } = harness().api;
+  const evening = { start: '18:00', timeZone: 'Asia/Karachi' };
+  assert.equal(nextPostingTime(Date.parse('2026-12-17T11:01:00Z'), evening).toISOString(), '2026-12-17T13:00:00.000Z');
+  assert.equal(nextPostingTime(Date.parse('2026-12-17T15:54:00Z'), evening).toISOString(), '2026-12-18T13:00:00.000Z');
+  const late = { ...evening, start: '23:00' };
+  assert.equal(nextPostingTime(Date.parse('2026-12-17T19:02:00Z'), late).toISOString(), '2026-12-17T19:15:00.000Z');
 });
 
 test('automatic posting rejects other customers accounts, unsupported visibility and unsafe intervals', async () => {
@@ -142,6 +178,44 @@ test('Instagram reuses its saved container and persists the accepted media ID', 
     clip: { storageUrl: 'https://res.cloudinary.com/test/video/clip.mp4' }, socialAccount: { platform: 'INSTAGRAM', platformUserId: 'test-ig', accessTokenEncrypted: 'fixture' } });
   assert.equal(result.platformPostId, 'published-media'); assert.equal(containers, 0); assert.equal(published, 1);
   assert.equal(saved.platformPostId, 'published-media');
+});
+
+test('Instagram gets a temporary link for the owner and keeps it out of results and errors', async () => {
+  const privateUrl = 'https://example.supabase.co/storage/v1/object/sign/clipflow-media/clips/owner/captioned_first.mp4?token=private-token';
+  let rejectContainer = false;
+  let signed = 0;
+  const api = load('services/publishing/instagramPublisher.js', {
+    '../storage/supabaseClipStorage': {
+      isConfigured: () => true,
+      isStoredClipName: name => name === 'captioned_first.mp4',
+      signClip: async (owner, file) => {
+        assert.equal(owner, 'owner');
+        assert.equal(file, 'captioned_first.mp4');
+        signed++;
+        return privateUrl;
+      },
+    },
+    axios: {
+      get: async () => ({ data: { status_code: 'FINISHED', status: privateUrl } }),
+      post: async (url, _body, { params }) => {
+        if (url.endsWith('/media_publish')) return { data: { id: 'post' } };
+        assert.equal(params.video_url, privateUrl);
+        if (rejectContainer) throw Object.assign(new Error(privateUrl), { response: { data: { error: { message: privateUrl, code: 100 } } } });
+        return { data: { id: 'container', unexpected: privateUrl } };
+      },
+    },
+    '../../lib/prisma': { scheduledPost: { update: async () => {} } },
+    '../../utils/encrypt': { decryptText: () => 'fixture' },
+  });
+  const post = { id: 'schedule', userId: 'owner', clip: { userId: 'owner', fileName: 'captioned_first.mp4' },
+    socialAccount: { platform: 'INSTAGRAM', platformUserId: 'test-ig', accessTokenEncrypted: 'fixture' } };
+  const result = await api.publishInstagramPost(post);
+  assert.equal(result.platformPostId, 'post');
+  assert.doesNotMatch(JSON.stringify(result), /private-token/);
+  rejectContainer = true;
+  await assert.rejects(api.publishInstagramPost(post), error => /code: 100/.test(error.message) && !JSON.stringify(error).includes('private-token'));
+  await assert.rejects(api.publishInstagramPost({ ...post, userId: 'other' }), /local clip file path is missing/);
+  assert.equal(signed, 2);
 });
 
 test('an interrupted automatic upload without a saved provider ID requires review instead of a second upload', async () => {

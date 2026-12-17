@@ -15,6 +15,7 @@
   let channels = [];
   let accounts = [];
   let page = 0;
+  let captionJobsPending = 0;
   previous.onclick = () => selectCreator(page - 1);
   next.onclick = () => selectCreator(page + 1);
   let setupReady = true;
@@ -55,8 +56,27 @@
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? "Recently detected" : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   };
+  const captionOptions = [["random", "Random preset per clip"], ...window.CAPTION_PRESETS.map(preset => [preset.id, preset.name])];
+  const postingTimes = Array.from({ length: 96 }, (_, index) => {
+    const time = `${String(Math.floor(index / 4)).padStart(2, "0")}:${String(index % 4 * 15).padStart(2, "0")}`;
+    return [time, time];
+  });
+  const selectField = (name, caption, options, value) => {
+    const label = make("label", "", caption);
+    const select = make("select");
+    select.name = name;
+    for (const [id, text] of options) {
+      const option = make("option", "", text);
+      option.value = String(id);
+      select.append(option);
+    }
+    select.value = String(value);
+    label.append(select);
+    return label;
+  };
   const jobLabel = video => {
     const state = video.generationJob?.status || video.status;
+    if (state === "FAILED" && video.generationJob?.stage === "Source restricted") return "Source unavailable";
     if (video.isLiveCapture && !["COMPLETED", "FAILED", "CANCELLED"].includes(state)) {
       if (video.generationJob?.stage?.startsWith("Recording a ")) return "Recording live section";
       if (video.generationJob?.stage?.startsWith("Connecting to the creator")) return "Connecting to live";
@@ -76,7 +96,7 @@
     const stateLabel = make("span", "creator-upload-status", jobLabel(video));
     stateLabel.dataset.status = state;
     right.append(stateLabel);
-    if (state === "FAILED" && !video.isLiveCapture) {
+    if (state === "FAILED" && video.generationJob?.stage !== "Source restricted" && !video.isLiveCapture) {
       const retry = make("button", "creator-action", "Retry clips");
       retry.type = "button";
       retry.dataset.action = "retry-video";
@@ -89,6 +109,18 @@
     if (message) row.append(make("p", "creator-channel-error", message));
     const clips = video.generationJob?.clips || [];
     if (clips.length) {
+      if (state === "COMPLETED" && !video.isLiveCapture) {
+        const captions = make("form", "creator-caption-form");
+        captions.dataset.captionChannel = video.creatorChannelId;
+        captions.dataset.captionVideo = video.id;
+        const apply = make("button", "creator-action", "Apply to all clips");
+        apply.type = "submit";
+        captions.append(selectField("preset", "Caption preset", captionOptions, video.generationJob.captionPreset || "random"), apply);
+        row.append(captions);
+      }
+      if (clips.some(clip => clip.captionError)) {
+        row.append(make("p", "creator-caption-form creator-channel-error", "Some clips could not be captioned and were held from auto-posting."));
+      }
       const output = make("div", "creator-generated-clips");
       output.setAttribute("aria-label", "Generated clips");
       for (const [index, clip] of clips.entries()) {
@@ -104,7 +136,9 @@
         download.href = clip.downloadUrl;
         download.download = "";
         download.rel = "noopener noreferrer";
-        card.append(player, title, download);
+        card.append(player, title);
+        if (clip.captionPreset) card.append(make("span", "creator-upload-meta", window.getPresetById(clip.captionPreset)?.name));
+        card.append(download);
         output.append(card);
       }
       row.append(output);
@@ -169,7 +203,7 @@
     card.append(liveControls);
     if (channel.liveError && channel.liveClippingEnabled) card.append(make("p", "creator-channel-error", channel.liveError));
     const automation = make('details', 'creator-auto-settings');
-    automation.append(make('summary', '', channel.autoPostEnabled ? 'Auto-posting: on, Edit settings' : 'Auto-posting: off, Set up'));
+    automation.append(make('summary', '', channel.autoPostEnabled ? 'Captions & auto-posting (on)' : 'Captions & auto-posting (off)'));
     const autoForm = make('form', 'creator-auto-form');
     autoForm.dataset.autoChannel = channel.id;
     const enableLabel = make('label', 'creator-auto-check');
@@ -190,18 +224,19 @@
     if (!supported.length) targets.append(make('p', '', 'Connect YouTube or Instagram in Publishing first.'));
     autoForm.append(targets);
     const fields = make('div', 'creator-auto-fields');
+    const timeZone = settings.postingWindow?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    autoForm.dataset.timeZone = timeZone;
     for (const [name, caption, options, value] of [
       ['visibility', 'YouTube visibility', [['private', 'Private'], ['unlisted', 'Unlisted'], ['public', 'Public']], settings.visibility || 'private'],
       ['intervalMinutes', 'Time between posts', [[15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [180, '3 hours'], [360, '6 hours'], [1440, '1 day']], settings.intervalMinutes || 60],
+      ['captionPreset', 'Caption preset for new uploads', captionOptions, settings.captionPreset || 'random'],
+      ['postingStart', `Posting window start (${timeZone})`, postingTimes, settings.postingWindow?.start || '18:00'],
     ]) {
-      const label = make('label', '', caption);
-      const select = make('select'); select.name = name;
-      for (const [id, text] of options) { const option = make('option', '', text); option.value = String(id); select.append(option); }
-      select.value = String(value); label.append(select); fields.append(label);
+      fields.append(selectField(name, caption, options, value));
     }
-    autoForm.append(fields, make('p', 'creator-upload-meta', 'Applies to new uploads and live clips generated after saving. Instagram posts are public. Changing settings cancels waiting posts; a post already uploading may finish.'));
+    autoForm.append(fields, make('p', 'creator-upload-meta', 'Choose a three-hour window when your audience is active. Settings apply to future clips. Instagram posts are public. Changing posting settings cancels waiting posts.'));
     const autoActions = make('div', 'creator-auto-actions');
-    const save = make('button', 'creator-action', 'Save auto-posting'); save.type = 'submit';
+    const save = make('button', 'creator-action', 'Save settings'); save.type = 'submit';
     const publishing = make('a', 'creator-action', 'Accounts & posting history'); publishing.href = '/publish.html';
     autoActions.append(save, publishing); autoForm.append(autoActions);
     automation.append(autoForm); card.append(automation);
@@ -217,19 +252,20 @@
     if (channel.lastError) card.append(make("p", "creator-channel-error", channel.lastError));
     const activity = make("div", "creator-upload-list");
     const uploadsHeading = make("h3", "creator-upload-heading");
-    uploadsHeading.append(make("span", "", channel.liveClippingEnabled ? "Recent activity" : "Recent new uploads"));
-    const activityCount = channel.videos.length + (channel.activity?.length || 0);
+    uploadsHeading.append(make("span", "", "Recent uploads & captures"));
+    const activityCount = channel.videos.length;
     const uploadCount = make("span", "creator-upload-count", String(activityCount));
-    uploadCount.setAttribute("aria-label", `${activityCount} recent activity entries`);
+    uploadCount.setAttribute("aria-label", `${activityCount} recent uploads and captures`);
     uploadsHeading.append(uploadCount);
     activity.append(uploadsHeading);
+    const eventList = make("ul", "creator-activity-list");
     for (const event of channel.activity || []) {
-      const entry = make('div','creator-activity-event');
+      const entry = make('li','creator-activity-event');
       entry.append(make('strong','',event.stage),make('span','',event.message),make('time','',dateLabel(event.createdAt)));
       if (event.url && /^https:\/\/(www\.)?(youtube\.com|instagram\.com)\//.test(event.url)) {
         const link=make('a','','View post');link.href=event.url;link.target='_blank';link.rel='noopener noreferrer';entry.append(link);
       }
-      activity.append(entry);
+      eventList.append(entry);
     }
     if (channel.videos.length) channel.videos.forEach(video => {
       video.creatorChannelId = channel.id;
@@ -246,6 +282,9 @@
       activity.append(row);
     });
     else if (!channel.activity?.length) activity.append(make("div", "creator-empty", 'No activity yet. Start monitoring to see clips here.'));
+    if (eventList.children.length) {
+      activity.append(make("h3", "creator-upload-heading", "Recent activity"), eventList);
+    }
     card.append(activity);
     return card;
   };
@@ -254,8 +293,8 @@
     list.replaceChildren();
     const focusedCreator = picker.contains(document.activeElement) ? document.activeElement.dataset.creatorId : null;
     picker.replaceChildren();
-    picker.hidden = channels.length < 2;
-    pagination.hidden = picker.hidden;
+    picker.hidden = channels.length === 0;
+    pagination.hidden = channels.length < 2;
     if (!channels.length) {
       const empty = make("div", "creator-empty");
       const add = make("button", "creator-action", "Add a channel");
@@ -269,7 +308,18 @@
     page = Math.min(page, Math.max(0, channels.length - 1));
     if (!picker.hidden) {
       channels.forEach((channel, index) => {
-        const button = make("button", "creator-pick", channel.title || "YouTube channel");
+        const name = channel.title || "YouTube channel";
+        const button = make("button", "creator-pick");
+        button.setAttribute("aria-label", name);
+        button.title = name;
+        button.append(make("span", "creator-pick-fallback", name.trim().slice(0, 1).toUpperCase()));
+        if (channel.thumbnailUrl) {
+          const photo = make("img", "creator-pick-photo");
+          photo.alt = "";
+          photo.src = safeImageUrl(channel.thumbnailUrl);
+          photo.addEventListener("error", () => photo.remove(), { once: true });
+          button.append(photo);
+        }
         button.type = "button";
         button.dataset.creatorId = channel.id;
         if (index === page) button.setAttribute("aria-current", "true");
@@ -334,6 +384,37 @@
     } finally { submit.disabled = !setupReady; }
   });
   list.addEventListener('submit', async event => {
+    const captionForm = event.target.closest('form[data-caption-video]');
+    if (captionForm) {
+      event.preventDefault();
+      const button = captionForm.querySelector('button[type=submit]');
+      if (button.disabled) return;
+      button.disabled = true;
+      button.textContent = 'Rendering captions…';
+      captionJobsPending++;
+      const base = `/api/creators/${encodeURIComponent(captionForm.dataset.captionChannel)}`;
+      try {
+        const job = await request(`${base}/videos/${encodeURIComponent(captionForm.dataset.captionVideo)}/captions`, {
+          method: 'POST', body: JSON.stringify({ preset: captionForm.elements.preset.value }),
+        });
+        for (;;) {
+          await new Promise(resolve => setTimeout(resolve, 3000));
+          const result = await request(`${base}/caption-jobs/${encodeURIComponent(job.id)}`);
+          if (result.status === 'failed') throw new Error(result.error);
+          if (result.status === 'completed') break;
+        }
+        status.classList.remove('is-error');
+        await load();
+        status.textContent = 'Caption preset applied. Posts still waiting to upload use the new clips.';
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        captionJobsPending--;
+        button.disabled = false;
+        button.textContent = 'Apply to all clips';
+      }
+      return;
+    }
     const testForm = event.target.closest('form[data-test-channel]');
     if (testForm) {
       event.preventDefault(); const button=testForm.querySelector('button'); button.disabled=true;
@@ -349,6 +430,8 @@
         enabled: autoForm.elements.enabled.checked,
         accountIds: [...autoForm.querySelectorAll('input[name=account]:checked')].map(input => input.value),
         visibility: autoForm.elements.visibility.value, intervalMinutes: Number(autoForm.elements.intervalMinutes.value),
+        captionPreset: autoForm.elements.captionPreset.value,
+        postingWindow: { start: autoForm.elements.postingStart.value, timeZone: autoForm.dataset.timeZone },
       }) });
       status.classList.remove('is-error'); status.textContent = 'Automatic posting settings saved.';
       await load();
@@ -375,5 +458,7 @@
     } catch (error) { showError(error.message); button.disabled = false; }
   });
   load();
-  window.setInterval(() => { if (!list.querySelector('details[open]')) load(); }, 30000);
+  window.setInterval(() => {
+    if (!captionJobsPending && !list.querySelector('details[open]') && !list.contains(document.activeElement)) load();
+  }, 30000);
 })();

@@ -7,6 +7,7 @@ const { rootDir } = require("../../utils/paths");
 const { decryptText } = require("../../utils/encrypt");
 const { INSTAGRAM_GRAPH_BASE_URL } = require("../../config/env");
 const { uploadVideoToCloudinary } = require("../storage/cloudinaryStorageService");
+const { isConfigured, isStoredClipName, signClip } = require("../storage/supabaseClipStorage");
 
 const INSTAGRAM_CONTAINER_POLL_ATTEMPTS = 30;
 const INSTAGRAM_CONTAINER_POLL_DELAY_MS = 10000;
@@ -128,6 +129,11 @@ async function getVideoUrlForInstagram(scheduledPost) {
     };
   }
 
+  const { clip, userId } = scheduledPost;
+  if (userId && clip.userId === userId && isConfigured() && isStoredClipName(clip.fileName)) {
+    return { videoUrl: await signClip(userId, clip.fileName), source: "private_storage" };
+  }
+
   const localPath = resolveLocalClipPath(scheduledPost.clip);
 
   const cloudinaryUpload = await uploadVideoToCloudinary(localPath, {
@@ -154,6 +160,7 @@ async function createInstagramReelContainer({
   instagramUserId,
   accessToken,
   videoUrl,
+  privateSource,
   caption,
 }) {
   const requestPayload = {
@@ -181,23 +188,25 @@ async function createInstagramReelContainer({
     }
 
     return {
-      data: response.data,
+      data: privateSource ? { id: creationId } : response.data,
       requestPayload: {
         media_type: requestPayload.media_type,
-        video_url: requestPayload.video_url,
+        ...(privateSource ? {} : { video_url: requestPayload.video_url }),
         caption: requestPayload.caption,
         share_to_feed: requestPayload.share_to_feed,
       },
     };
   } catch (error) {
-    const message = getInstagramErrorMessage(error);
-    const payload = getInstagramErrorPayload(error);
+    const message = privateSource
+      ? `Instagram could not create the Reel container (code: ${Number(error.response?.data?.error?.code) || "unavailable"}).`
+      : getInstagramErrorMessage(error);
+    const payload = privateSource ? { message } : getInstagramErrorPayload(error);
 
     const wrapped = new Error(message);
     wrapped.responsePayload = payload;
     wrapped.requestPayload = {
       media_type: requestPayload.media_type,
-      video_url: requestPayload.video_url,
+      ...(privateSource ? {} : { video_url: requestPayload.video_url }),
       caption: requestPayload.caption,
       share_to_feed: requestPayload.share_to_feed,
     };
@@ -225,7 +234,7 @@ async function getInstagramContainerStatus({ creationId, accessToken }) {
   }
 }
 
-async function waitForInstagramContainerReady({ creationId, accessToken }) {
+async function waitForInstagramContainerReady({ creationId, accessToken, privateSource }) {
   let latestStatus = null;
 
   for (
@@ -233,13 +242,15 @@ async function waitForInstagramContainerReady({ creationId, accessToken }) {
     attempt <= INSTAGRAM_CONTAINER_POLL_ATTEMPTS;
     attempt += 1
   ) {
-    latestStatus = await getInstagramContainerStatus({
-      creationId,
-      accessToken,
-    });
+    try {
+      latestStatus = await getInstagramContainerStatus({ creationId, accessToken });
+    } catch (error) {
+      if (!privateSource) throw error;
+      throw new Error("Instagram could not check readiness of the uploaded clip.");
+    }
 
     const statusCode = String(latestStatus.status_code || "").toUpperCase();
-    const statusText = String(latestStatus.status || "");
+    const statusText = privateSource ? "" : String(latestStatus.status || "");
 
     console.log("INSTAGRAM CONTAINER STATUS:", {
       attempt,
@@ -252,7 +263,7 @@ async function waitForInstagramContainerReady({ creationId, accessToken }) {
       return {
         ready: true,
         attempts: attempt,
-        status: latestStatus,
+        status: privateSource ? { status_code: statusCode } : latestStatus,
       };
     }
 
@@ -322,12 +333,16 @@ async function publishInstagramPost(scheduledPost) {
     scheduledPost.hashtags || ""
   );
 
-  const videoSource = await getVideoUrlForInstagram(scheduledPost);
+  const privateSource = !getExistingPublicVideoUrl(scheduledPost.clip) && isStoredClipName(scheduledPost.clip.fileName);
+  const videoSource = scheduledPost.platformContainerId
+    ? { source: privateSource ? "private_storage" : "existing_container" }
+    : await getVideoUrlForInstagram(scheduledPost);
 
   const containerResult = scheduledPost.platformContainerId ? { data: { id: scheduledPost.platformContainerId } } : await createInstagramReelContainer({
     instagramUserId,
     accessToken,
     videoUrl: videoSource.videoUrl,
+    privateSource: videoSource.source === "private_storage",
     caption,
   });
 
@@ -338,6 +353,7 @@ async function publishInstagramPost(scheduledPost) {
   const readyCheck = await waitForInstagramContainerReady({
     creationId,
     accessToken,
+    privateSource: videoSource.source === "private_storage",
   });
 
   const publishedMedia = await publishInstagramContainer({
@@ -356,7 +372,7 @@ async function publishInstagramPost(scheduledPost) {
     requestPayload: {
       instagramUserId,
       media_type: "REELS",
-      video_url: videoSource.videoUrl,
+      ...(videoSource.source === "private_storage" ? {} : { video_url: videoSource.videoUrl }),
       caption,
       creation_id: creationId,
       cloudinaryPublicId: videoSource.cloudinaryUpload?.publicId || null,
@@ -366,7 +382,7 @@ async function publishInstagramPost(scheduledPost) {
       container,
       readyCheck,
       publishedMedia,
-      cloudinaryUpload: videoSource.cloudinaryUpload,
+      cloudinaryUpload: videoSource.cloudinaryUpload || null,
       videoSource: videoSource.source,
     },
   };

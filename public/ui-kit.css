@@ -31,9 +31,9 @@ body[data-cf-theme] :is(.ce-card-icon,.ce-kicker) { display:none; }
 :root body[data-cf-theme] textarea { min-height:calc(var(--ui-input-height) * 2); resize:vertical; }
 :root body[data-cf-theme] :is(input,textarea)::placeholder { color:var(--palette-cream); opacity:.85; }
 :root body[data-cf-theme] :is(button,a,input,textarea,summary,[tabindex]):focus-visible { outline:var(--ui-focus-width) solid var(--palette-amber) !important; outline-offset:var(--ui-focus-offset); }
-:root body[data-cf-theme] input[type=checkbox] { appearance:none !important; width:var(--ui-check-size) !important; height:var(--ui-check-size) !important; min-width:var(--ui-check-size) !important; min-height:var(--ui-check-size) !important; flex:0 0 var(--ui-check-size) !important; border-radius:var(--ui-check-radius) !important; padding:0 !important; margin:0; background:var(--ui-control-bg) !important; border:var(--ui-line) solid var(--palette-orchid) !important; position:relative; cursor:pointer; }
+:root body[data-cf-theme] input[type=checkbox] { appearance:none !important; width:var(--ui-check-size) !important; height:var(--ui-check-size) !important; min-width:var(--ui-check-size) !important; min-height:var(--ui-check-size) !important; flex:0 0 var(--ui-check-size) !important; border-radius:var(--ui-check-radius) !important; padding:0 !important; margin:0; background:var(--ui-control-bg) !important; border:var(--ui-line) solid var(--ui-border) !important; position:relative; cursor:pointer; }
 :root body[data-cf-theme] input[type=checkbox]:checked { background:var(--ui-gradient) !important; }
-:root body[data-cf-theme] input[type=checkbox]:checked::after { content:'✓'; color:var(--palette-ink); position:absolute; inset:0; display:grid; place-items:center; font-size:var(--ui-h3); font-weight:600; border:0 !important; transform:none !important; width:auto !important; height:auto !important; }
+:root body[data-cf-theme] input[type=checkbox]:checked::after { content:'✓'; color:var(--palette-ink); position:absolute; inset:0; display:grid; place-items:center; font-size:var(--ui-h3); font-weight:600; line-height:1; border:0 !important; transform:none !important; width:auto !important; height:auto !important; }
 :root body[data-cf-theme] input[type=range] { appearance:none; height:var(--ui-space-2); min-height:0; padding:0; border:0; border-radius:var(--ui-pill-radius); background:var(--ui-gradient) !important; }
 body[data-cf-theme] input[type=range]::-webkit-slider-thumb { appearance:none; width:var(--ui-check-size); height:var(--ui-check-size); background:var(--palette-cream); border:var(--ui-line) solid var(--palette-night); border-radius:var(--ui-pill-radius); }
 body[data-cf-theme] input[type=range]::-moz-range-thumb { width:var(--ui-check-size); height:var(--ui-check-size); background:var(--palette-cream); border-radius:var(--ui-pill-radius); }
@@ -125,7 +125,7 @@ body[data-cf-theme] .ce-card { overflow:auto; }
 .cf-search-mask,.cf-search-pink-mask { display:none !important; }
 .creator-test-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:var(--ui-space-3); padding:var(--ui-space-3) 0; }
 .creator-test-form p { grid-column:1/-1; margin:0; }
-.creator-activity-event { display:grid; gap:var(--ui-space-1); padding:var(--ui-space-3) 0; border-bottom:var(--ui-line) solid var(--ui-border); font-size:var(--ui-small); }
+.creator-activity-event { display:grid; gap:var(--ui-space-1); margin:5px; padding:10px; border-radius:25px; background:var(--cf-raised); font-size:var(--ui-small); }
 .creator-activity-event time { color:var(--cf-muted); }
 .creator-activity-event a { color:var(--cf-ink); text-decoration:underline; text-decoration-color:var(--palette-amber); }
 :root body[data-cf-theme] .workspace-sidebar-link[aria-current=page] { background:var(--ui-readable-gradient); color:var(--palette-cream) !important; }
@@ -236,6 +236,13 @@ body[data-cf-theme][data-input-mode=keyboard] *,body[data-cf-theme][data-input-m
   color: var(--cf-ink) !important;
 }
 :root body[data-cf-theme] .workspace-sidebar-link[aria-current=page]::after { background: var(--ui-accent); }
+:root body[data-cf-theme] .cf-select-option[aria-disabled=false]:focus-visible { background: var(--ui-accent-soft); }
+@media (hover: hover) and (pointer: fine) {
+  :root body[data-cf-theme] .cf-select-trigger:hover:not(:disabled) { --ui-control-bg: var(--ui-accent-soft); }
+  :root body[data-cf-theme] :is(.cf-select-trigger:not(:disabled), .cf-select-option:not([aria-disabled=true]), .cf-navigation summary, .creator-auto-settings summary, .creator-test summary):hover {
+    background: var(--ui-accent-soft) !important;
+  }
+}
 :root body[data-cf-theme] :is(input[type=checkbox]:checked, input[type=range], .ui-theme-track, .ce-tab.is-active, .ce-pill.is-active) { background: var(--ui-accent) !important; color: var(--ui-accent-ink) !important; }
 :root body[data-cf-theme=light] .ui-theme-track { background: var(--ui-border) !important; }
 :root body[data-cf-theme] .hero-reference:not([data-loading=true]) .clip-card-loading { visibility: hidden; }

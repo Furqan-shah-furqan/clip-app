@@ -31,6 +31,7 @@ async function queueLiveCapture(channel, video, now = new Date()) {
     if (pending[0]?.generationJobId) {
       const job = await tx.generationJob.findUnique({ where: { id: pending[0].generationJobId } });
       if (job && !TERMINAL.includes(job.status)) return null;
+      if (pending[0].videoId === video.id && job?.stage === "Source restricted") return null;
     }
     const windowStart = new Date(Math.floor(now.getTime() / INTERVAL_MS) * INTERVAL_MS);
     const where = { creatorChannelId_videoId_windowStart: { creatorChannelId: channel.id, videoId: video.id, windowStart } };
@@ -44,6 +45,7 @@ async function queueLiveCapture(channel, video, now = new Date()) {
       requestJson: { sourceType: "youtube", sourceUrl: `https://www.youtube.com/watch?v=${video.id}`,
         maxClips: 3, aspectRatio: "9:16", clipLengthSec: 30, minDurationSec: 15, maxDurationSec: 60,
         metadata: { title: created.title, creatorChannelId: channel.id, creatorLiveCaptureId: created.id,
+          creatorCaptionPreset: channel.autoPostSettings?.captionPreset || "random",
           liveVideoId: video.id, liveChannelId: channel.channelId } },
     } });
     return tx.creatorLiveCapture.update({ where: { id: created.id }, data: { generationJobId: job.id } });
