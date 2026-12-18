@@ -6,9 +6,9 @@ const vm = require('node:vm');
 const crypto = require('node:crypto');
 const {createRequire} = require('node:module');
 
-function monitor() {
+function monitor({now} = {}) {
   const channel = {id:'monitor',userId:'owner',channelId:'UC'+'a'.repeat(22),active:true,createdAt:new Date('2026-01-01'),uploadsPlaylistId:'uploads',hubSecret:'test-secret'};
-  const videos = new Map(), jobs = new Map(), queued = [], captures = [];
+  const videos = new Map(), jobs = new Map(), queued = [], captures = [], posts = [];
   let failQueue = false;
   let apiVideo = {id:'newVideo001',snippet:{channelId:channel.channelId,publishedAt:'2026-02-01T00:00:00Z',title:'New upload'},contentDetails:{duration:'PT2M'},status:{uploadStatus:'processed'}};
   const prisma = {
@@ -16,6 +16,8 @@ function monitor() {
     $transaction:async callback=>callback(prisma),
     creatorChannel:{findUnique:async()=>channel,findFirst:async({where})=>where.userId===channel.userId && where.id===channel.id ? channel : null,update:async()=>channel,findMany:async options=>options?.cursor ? [] : [channel]},
     creatorLiveCapture:{findMany:async()=>captures,findFirst:async({where})=>captures.find(capture=>capture.videoId===where.videoId)},
+    scheduledPost:{findMany:async({where})=>posts.filter(post=>post.userId===where.userId && post.status===where.status &&
+      where.platform.in.includes(post.platform) && post.publishedAt>=where.publishedAt.gte && post.publishedAt<=where.publishedAt.lte)},
     creatorVideo:{
       findUnique:async ({where})=> where.id ? videos.get(where.id) : [...videos.values()].find(v=>v.videoId===where.creatorChannelId_videoId.videoId),
       create:async ({data})=>{if([...videos.values()].some(v=>v.videoId===data.videoId)) throw Object.assign(Error(),{code:'P2002'});const v={id:'video-'+videos.size,...data};videos.set(v.id,v);return v;},
@@ -41,14 +43,37 @@ function monitor() {
     axios:{get:async url=>({data:url.endsWith('/videos') ? {items:[apiVideo]} : {items:[{contentDetails:{videoId:apiVideo.id,videoPublishedAt:apiVideo.snippet.publishedAt},snippet:{title:'New upload'}}]}})},
   };
   const context={require:name=>dependencies[name] || realRequire(name),module:{exports:{}},process:{env:{YOUTUBE_API_KEY:'test-only'}},console:{log(){},info(){},warn(){},error(){}},URL,URLSearchParams,Buffer,setTimeout,setInterval};
+  if (now) context.Date = class extends Date { constructor(...args) { super(...(args.length ? args : [now])); } };
   vm.runInNewContext(fs.readFileSync(filename,'utf8'),context);
-  return {api:context.module.exports,channel,videos,jobs,queued,captures,entry:{videoId:apiVideo.id,channelId:channel.channelId,title:'New upload'},setVideo:value=>apiVideo=value,video:()=>apiVideo,setQueueFailure:value=>failQueue=value};
+  return {api:context.module.exports,channel,videos,jobs,queued,captures,posts,entry:{videoId:apiVideo.id,channelId:channel.channelId,title:'New upload'},setVideo:value=>apiVideo=value,video:()=>apiVideo,setQueueFailure:value=>failQueue=value};
 }
 
 test('new upload automatically creates one owned job and repeat delivery creates no duplicates',async()=>{
-  const m=monitor();await m.api.enqueueUpload(m.channel,m.entry);await m.api.enqueueUpload(m.channel,m.entry);
+  const m=monitor();m.channel.autoPostSettings={captionPreset:'bold-cut',autoFacecam:true};
+  await m.api.enqueueUpload(m.channel,m.entry);await m.api.enqueueUpload(m.channel,m.entry);
   assert.equal(m.jobs.size,1);assert.equal(m.videos.size,1);assert.equal(m.queued.length,1);
   const job=[...m.jobs.values()][0];assert.equal(job.userId,'owner');assert.equal(job.requestJson.maxClips,3);assert.equal(job.requestJson.videoDurationSec,120);
+  assert.equal(job.requestJson.metadata.creatorCaptionPreset,'bold-cut');
+  assert.equal(job.requestJson.metadata.creatorAutoFacecam,true);
+});
+
+test('notifications count only the owner’s published posts and use the selected calendar day',async()=>{
+  const m=monitor({now:'2026-12-18T11:00:00Z'});
+  for (const [platform, publishedAt, userId, status] of [
+    ['YOUTUBE','2026-12-17T22:00:00Z','owner','PUBLISHED'],
+    ['YOUTUBE','2026-12-18T07:00:00Z','owner','PUBLISHED'],
+    ['YOUTUBE','2026-12-18T07:00:00Z','another-user','PUBLISHED'],
+    ['INSTAGRAM','2026-12-18T08:00:00Z','owner','FAILED'],
+    ['INSTAGRAM','2026-12-17T17:00:00Z','owner','PUBLISHED'],
+    ['INSTAGRAM','2026-12-11T18:00:00Z','owner','PUBLISHED'],
+  ]) m.posts.push({platform,publishedAt:new Date(publishedAt),userId,status});
+  const route=m.api.router.stack.find(layer=>layer.route?.path==='/notifications').route.stack[0].handle;
+  const res={set(name,value){assert.equal(name,'Cache-Control');assert.equal(value,'no-store');return this;},json(body){this.body=body;}};
+  await route({user:{id:'owner'},query:{timeZone:'Asia/Karachi'}},res);
+  assert.deepEqual(JSON.parse(JSON.stringify(res.body.notifications)), [
+    {day:'2026-12-18',platform:'YOUTUBE',count:2,today:true},
+    {day:'2026-12-17',platform:'INSTAGRAM',count:1,today:false},
+  ]);
 });
 test('old videos, live broadcasts, paused and removed channels are skipped',async()=>{
   for(const condition of ['old','live','processing','paused','removed']) {

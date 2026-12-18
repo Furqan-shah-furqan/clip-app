@@ -1,4 +1,5 @@
-opencv-python-headless
+# OpenCV 4 includes CascadeClassifier for the existing reframe and facecam detectors.
+opencv-python-headless>=4.9,<5
 numpy
 faster-whisper
 ai-edge-litert==2.4.1

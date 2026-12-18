@@ -1,7 +1,7 @@
 const path = require("path");
 const fs = require("fs");
 const axios = require("axios");
-const { execSync, spawn } = require("child_process");
+const { execFile, execSync, spawn } = require("child_process");
 const { exportsDir, uploadsDir, rootDir } = require("../utils/paths");
 const { getPrimaryPythonPath } = require("../utils/pythonRuntime");
 
@@ -363,6 +363,23 @@ function runFaceTrackingReframe({ inputPath, startTime, endTime, aspectRatio, ou
  * Main smart clip generator.
  * Downloads trimmed snippet (if YouTube) and processes it with FFmpeg / face tracking reframe.
  */
+function detectCreatorFacecam(inputPath, startTime, endTime, jobId) {
+  return new Promise(resolve => {
+    const script = path.resolve(rootDir, "python", "creator_facecam.py");
+    const child = execFile(getPythonPath(), [script, inputPath, String(toSeconds(startTime)), String(toSeconds(endTime))],
+      { timeout: 15000, maxBuffer: 32768, windowsHide: true }, (error, stdout) => {
+        if (jobId) unregisterJobProcess(jobId, child);
+        if (error) {
+          if (!error.killed) console.warn("[Creator Monitor] Facecam detection unavailable for this clip.");
+          return resolve(null);
+        }
+        try { return resolve(JSON.parse(stdout)); }
+        catch { return resolve(null); }
+      });
+    if (jobId) registerJobProcess(jobId, child);
+  });
+}
+
 async function smartGenerateClip({
   inputPath,
   sourceUrl,
@@ -371,6 +388,7 @@ async function smartGenerateClip({
   endTime,
   aspectRatio,
   dualView,
+  autoFacecam = false,
   outputDir,
   jobId,
 }) {
@@ -427,6 +445,10 @@ async function smartGenerateClip({
   }
 
   try {
+    if (autoFacecam && !dualView) {
+      const inset = await detectCreatorFacecam(effectiveInputPath, reframeStartTime, reframeEndTime, jobId);
+      if (inset) dualView = { main: { x: 0, y: 0, width: 1, height: 1 }, inset };
+    }
     // Dual view uses the user's two selected source regions, so skip auto face tracking.
     if (!dualView) try {
       const faceTracked = await runFaceTrackingReframe({

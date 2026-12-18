@@ -54,9 +54,12 @@ function monitor() {
 
 test('duplicate live checks queue one owned capture, then allow a later section only after completion', async () => {
   const m = monitor(), video = { id: 'liveVideo01', title: 'Live' }, now = new Date('2026-11-29T12:00:01Z');
+  m.channel.autoPostSettings = { captionPreset: 'cyan-focus', autoFacecam: true };
   await Promise.all([m.api.queueLiveCapture(m.channel, video, now), m.api.queueLiveCapture(m.channel, video, now)]);
   assert.equal(m.jobs.length, 1); assert.equal(m.queued.length, 1); assert.equal(m.jobs[0].userId, 'owner');
   assert.equal(m.jobs[0].requestJson.metadata.creatorLiveCaptureId, m.captures[0].id);
+  assert.equal(m.jobs[0].requestJson.metadata.creatorCaptionPreset, 'cyan-focus');
+  assert.equal(m.jobs[0].requestJson.metadata.creatorAutoFacecam, true);
   await m.api.queueLiveCapture(m.channel, video, new Date(+now + 300000)); assert.equal(m.jobs.length, 1);
   m.jobs[0].status = 'COMPLETED';
   await m.api.queueLiveCapture(m.channel, video, now); assert.equal(m.jobs.length, 1);
