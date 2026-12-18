@@ -73,7 +73,7 @@
     if (!hover.matches || reduced.matches) return;
     const action = findAction(event);
     if (!enabled(action) || (event.relatedTarget instanceof Node && action.contains(event.relatedTarget))) return;
-    if (action.closest(dropdown)) return;
+    if (action.closest(dropdown) || action.matches('.creator-pick')) return;
     if (getComputedStyle(action).position === 'static') action.classList.add('ui-ripple-origin');
 
     let sweep = action.querySelector(':scope > .ui-hover-sweep');
