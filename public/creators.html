@@ -6,24 +6,26 @@
     <meta name="description" content="Monitor YouTube creators and automatically queue clips from new uploads in ClipFlow Studio." />
     <title>Creator Monitor · ClipFlow Studio</title>
     <link rel="stylesheet" href="/customer.css" />
-    <link rel="stylesheet" href="/creator-monitor.css?v=creator-setup" />
+    <link rel="stylesheet" href="/captionFonts.css" />
+    <link rel="stylesheet" href="/creator-monitor.css?v=caption-gallery" />
     <link rel="stylesheet" href="/clipflow-input.css?v=20261125" />
     <link rel="stylesheet" href="/workspace-sidebar.css?v=design-2" />
     <script src="/customer.js" defer></script>
     <script src="/public-site.js" defer></script>
     <script src="/workspace-sidebar.js?v=design-2" defer></script>
     <script src="/captionPresets.js?v=layered-1" defer></script>
-    <script src="/creator-monitor.js?v=creator-setup" defer></script>
+    <script src="/creator-monitor.js?v=caption-gallery" defer></script>
   <link rel="stylesheet" href="/theme-system.css?v=paper-3"><link rel="stylesheet" href="/dropdowns.css?v=creator-live-1">
 <link rel="stylesheet" href="/ui-kit.css?v=creator-live-1">
 <script src="/dropdowns.js?v=creator-live-1" defer></script>
 <script src="/ui-kit.js?v=design-2" defer></script>
 <link rel="stylesheet" href="/studio-motion.css?v=creator-live-1">
-<script src="/studio-motion.js?v=avatar-motion" defer></script>
+<script src="/studio-motion.js?v=caption-gallery" defer></script>
 </head>
   <body class="customer-page creator-monitor-page">
     <button type="button" id="creatorNotificationsToggle" class="workspace-sidebar-toggle" aria-label="Open notifications" aria-controls="creatorNotifications" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+      <span id="creatorNotificationCount" class="creator-notification-count" aria-hidden="true" hidden></span>
     </button>
     <dialog id="creatorNotifications" class="creator-notifications" aria-labelledby="creatorNotificationsTitle">
       <div class="workspace-sidebar-head">
@@ -41,6 +43,13 @@
         <h2 id="creatorSetupTitle" tabindex="-1"></h2>
         <fieldset id="creatorSetupPresets">
           <legend class="sr-only">Caption style</legend>
+          <div id="creatorPresetTrack" class="creator-preset-track"></div>
+          <button type="button" id="creatorPresetsPrevious" class="creator-preset-nav" aria-label="Previous caption styles" aria-controls="creatorPresetTrack" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+          </button>
+          <button type="button" id="creatorPresetsNext" class="creator-preset-nav" aria-label="More caption styles" aria-controls="creatorPresetTrack" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
         </fieldset>
         <div id="creatorSetupFacecam" hidden>
           <label class="creator-setup-check"><input type="checkbox" name="autoFacecam" checked /> Auto-detect facecam</label>
