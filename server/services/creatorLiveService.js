@@ -5,7 +5,13 @@ const { findChannelLive } = require("./liveCaptureService");
 const { recordActivity } = require('./creatorActivityService');
 
 const INTERVAL_MS = 5 * 60 * 1000;
+const CAPTURE_RETRY_DELAY_MS = 30 * 60 * 1000;
 const TERMINAL = ["COMPLETED", "FAILED", "CANCELLED", "AWAITING_UPLOAD"];
+const LIVE_BLOCKED_STAGE = "Live capture blocked";
+const isBlockedLiveJob = job => job?.status === "FAILED" && (
+  [LIVE_BLOCKED_STAGE, "Source restricted"].includes(job.stage) ||
+  /\(LIVE_(?:AUTH_REQUIRED|ACCESS_BLOCKED|SOURCE_RESTRICTED)\)/.test(job.errorMessage || "")
+);
 
 async function deliverCapture(capture) {
   if (!capture.generationJobId) return;
@@ -31,7 +37,11 @@ async function queueLiveCapture(channel, video, now = new Date()) {
     if (pending[0]?.generationJobId) {
       const job = await tx.generationJob.findUnique({ where: { id: pending[0].generationJobId } });
       if (job && !TERMINAL.includes(job.status)) return null;
-      if (pending[0].videoId === video.id && job?.stage === "Source restricted") return null;
+      if (pending[0].videoId === video.id && job?.status === "FAILED") {
+        if (isBlockedLiveJob(job)) return null;
+        const failedAt = new Date(job.completedAt || pending[0].windowStart);
+        if (now - failedAt < CAPTURE_RETRY_DELAY_MS) return null;
+      }
     }
     const windowStart = new Date(Math.floor(now.getTime() / INTERVAL_MS) * INTERVAL_MS);
     const where = { creatorChannelId_videoId_windowStart: { creatorChannelId: channel.id, videoId: video.id, windowStart } };
@@ -50,7 +60,7 @@ async function queueLiveCapture(channel, video, now = new Date()) {
     } });
     return tx.creatorLiveCapture.update({ where: { id: created.id }, data: { generationJobId: job.id } });
   }, { maxWait: 10000, timeout: 20000 });
-  if (capture) await recordActivity(channel.id, `${capture.id}:live`, 'Live detected', `Live detected: ${String(video.title || 'Creator live stream').slice(0, 240)}`).catch(() => {});
+  if (capture) await recordActivity(channel.id, `${channel.id}:live:${video.id}`, 'Live detected', `Live detected: ${String(video.title || 'Creator live stream').slice(0, 240)}`).catch(() => {});
   if (capture) await deliverCapture(capture);
   return capture;
 }
@@ -62,13 +72,23 @@ async function handleLiveVideo(channel, video) {
   if (!details && !["live", "upcoming"].includes(video.snippet?.liveBroadcastContent)) return false;
   const status = details?.actualEndTime ? "ENDED"
     : (details?.actualStartTime || video.snippet?.liveBroadcastContent === "live") ? "LIVE" : "UPCOMING";
-  await prisma.creatorChannel.update({ where: { id: channel.id }, data: {
+  await prisma.creatorChannel.updateMany({ where: {
+    id: channel.id,
+    ...(status === "LIVE" ? {} : { OR: [{ liveStatus: { not: "LIVE" } }, { liveVideoId: video.id }] }),
+  }, data: {
     liveStatus: status, liveVideoId: video.id, liveTitle: String(video.snippet?.title || "Live stream").slice(0, 240),
     lastLiveCheckAt: new Date(), liveError: null,
   } });
   if (status === "LIVE") await queueLiveCapture(channel, { id: video.id, title: video.snippet?.title });
-  // Already sampled broadcasts must not also start a full-broadcast download on archive publication.
-  return status !== "ENDED" || Boolean(await prisma.creatorLiveCapture.findFirst({ where: { creatorChannelId: channel.id, videoId: video.id } }));
+  if (status !== "ENDED") return true;
+  const captures = await prisma.creatorLiveCapture.findMany({ where: { creatorChannelId: channel.id, videoId: video.id }, select: { generationJobId: true } });
+  const jobIds = captures.map(capture => capture.generationJobId).filter(Boolean);
+  if (!jobIds.length) return false;
+  const usableCapture = await prisma.generationJob.findFirst({
+    where: { id: { in: jobIds }, userId: channel.userId, status: { notIn: ["FAILED", "CANCELLED", "AWAITING_UPLOAD"] } },
+    select: { id: true },
+  });
+  return Boolean(usableCapture);
 }
 
 async function checkLiveChannel(channel) {
@@ -91,7 +111,7 @@ async function checkLiveChannel(channel) {
     await handleLiveVideo(channel, { id: info.id, snippet: { title: info.title, liveBroadcastContent: info.is_live ? "live" : "upcoming" } });
   } catch (error) {
     console.warn(`[CreatorMonitor] Live check failed for ${channel.id}:`, error.code || "LIVE_CHECK_FAILED", error.liveLookupError ? error.diagnostic : "");
-    const message = error.liveLookupError ? `${error.message} ${error.diagnostic}` : "Live monitoring could not check or queue this stream. ClipFlow will retry automatically.";
+    const message = error.liveLookupError ? error.message : "Live monitoring could not check or queue this stream. ClipFlow will retry automatically.";
     await prisma.creatorChannel.update({ where: { id: channel.id }, data: {
       liveStatus: "ERROR", lastLiveCheckAt: new Date(), liveError: message,
     } });
@@ -106,4 +126,4 @@ async function liveJobAllowed(job) {
   return Boolean(channel?.userId === job.userId && channel.active && !channel.deletedAt && channel.liveClippingEnabled);
 }
 
-module.exports = { handleLiveVideo, checkLiveChannel, queueLiveCapture, liveJobAllowed };
+module.exports = { handleLiveVideo, checkLiveChannel, queueLiveCapture, liveJobAllowed, isBlockedLiveJob, LIVE_BLOCKED_STAGE };

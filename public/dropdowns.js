@@ -6,6 +6,7 @@
     if (!opened) return;
     const current = opened; opened = null;
     current.menu.hidden = true;
+    current.menu.remove();
     current.button.setAttribute('aria-expanded', 'false');
     if (focus) current.button.focus();
   };
@@ -16,7 +17,7 @@
     const button = document.createElement('button'); button.type = 'button'; button.className = 'cf-select-trigger';
     const label = document.createElement('span'); button.append(label); wrap.append(button);
     const menu = document.createElement('div'); menu.className = 'cf-select-menu'; menu.hidden = true;
-    menu.id = `cf-select-menu-${++sequence}`; menu.setAttribute('role', 'listbox'); document.body.append(menu);
+    menu.id = `cf-select-menu-${++sequence}`; menu.setAttribute('role', 'listbox');
     button.setAttribute('aria-haspopup', 'listbox'); button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-controls', menu.id);
     select.classList.add('cf-native'); select.tabIndex = -1; select.setAttribute('aria-hidden','true');
     const name = () => select.getAttribute('aria-label') || Array.from(select.labels || []).map(el => el.querySelector('span')?.textContent || el.textContent).join(' ').trim() || 'Select option';
@@ -56,7 +57,7 @@
       menu.style.left=`${Math.max(8,Math.min(rect.left,innerWidth-parseFloat(menu.style.width)-8))}px`;
       menu.style.top=above?'auto':`${rect.bottom+6}px`; menu.style.bottom=above?`${innerHeight-rect.top+6}px`:'auto';
       menu.style.transformOrigin=above?'center bottom':'center top';
-      menu.hidden=false;opened=instance;button.setAttribute('aria-expanded','true');
+      document.body.append(menu);menu.hidden=false;opened=instance;button.setAttribute('aria-expanded','true');
       (menu.querySelector('[aria-selected=true]:not([aria-disabled=true])') || menu.querySelector('[role=option]:not([aria-disabled=true])'))?.focus();
     }
     button.addEventListener('click',() => opened===instance?close():open());
@@ -96,5 +97,8 @@
   window.addEventListener('resize',()=>close());
   window.addEventListener('scroll',event=>{if(opened && !opened.menu.contains(event.target))close();},true);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
-  new MutationObserver(records=>{if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1 && (n.matches?.('select')||n.querySelector?.('select')))))scan();}).observe(document.documentElement,{childList:true,subtree:true});
+  new MutationObserver(records=>{
+    if (opened && !opened.button.isConnected) close();
+    if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1 && (n.matches?.('select')||n.querySelector?.('select')))))scan();
+  }).observe(document.documentElement,{childList:true,subtree:true});
 })();

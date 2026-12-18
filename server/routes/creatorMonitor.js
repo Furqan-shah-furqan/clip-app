@@ -4,7 +4,7 @@ const crypto = require("node:crypto");
 const prisma = require("../lib/prisma");
 const customerAuth = require("../middleware/customerAuth");
 const { addGenerationJob } = require("../queue/generationQueue");
-const { handleLiveVideo, checkLiveChannel, queueLiveCapture } = require("../services/creatorLiveService");
+const { handleLiveVideo, checkLiveChannel, queueLiveCapture, isBlockedLiveJob } = require("../services/creatorLiveService");
 const { saveAutoPostSettings, reconcileAutoPosts, queueCreatorAutoPosts } = require("../services/creatorAutoPostService");
 const { captionCreatorClip } = require("../services/creatorCaptionService");
 const { createCaptionJobQueue } = require("../services/captionJobService");
@@ -212,18 +212,28 @@ async function enqueueUpload(channel, entry) {
   const sourceVideo = videoInfo.items?.[0];
   if (!sourceVideo || sourceVideo.snippet?.channelId !== channel.channelId) return;
   if (await handleLiveVideo(channel, sourceVideo)) return;
-  if (existing) {
+  const liveDetails = sourceVideo.liveStreamingDetails;
+  const monitoredReplay = channel.liveClippingEnabled && liveDetails?.actualEndTime &&
+    await prisma.creatorLiveCapture.findFirst({ where: { creatorChannelId: channel.id, videoId: entry.videoId }, select: { id: true } });
+  if (existing && !(monitoredReplay && existing.status === "EXISTING")) {
     if (existing.status === "QUEUEING") await queueTrackedUpload(channel, existing);
     return;
   }
   // Published-video jobs exclude ongoing broadcasts; enabled live monitors were handled above.
   if (sourceVideo.status?.uploadStatus && sourceVideo.status.uploadStatus !== "processed") return;
-  const liveDetails = sourceVideo.liveStreamingDetails;
   if (liveDetails && !liveDetails.actualEndTime) return;
   const publishedAt = sourceVideo.snippet.publishedAt ? new Date(sourceVideo.snippet.publishedAt) : (entry.publishedAt ? new Date(entry.publishedAt) : null);
   // WebSub also sends title/description edits. Ignore anything published before tracking started.
-  if (!publishedAt || Number.isNaN(publishedAt.getTime()) || publishedAt.getTime() < channel.createdAt.getTime()) return;
+  if (!publishedAt || Number.isNaN(publishedAt.getTime()) || (!monitoredReplay && publishedAt < channel.createdAt)) return;
   const title = String(sourceVideo.snippet.title || entry.title).slice(0, 240);
+
+  if (existing) {
+    const result = await prisma.creatorVideo.updateMany({
+      where: { id: existing.id, status: "EXISTING" }, data: { status: "QUEUEING", title, publishedAt },
+    });
+    if (result.count) await queueTrackedUpload(channel, existing, { duration: videoDurationSeconds(sourceVideo) });
+    return;
+  }
 
   let tracked;
   try {
@@ -295,6 +305,10 @@ async function queueTrackedUpload(channel, tracked, {duration = 0, retry = false
 
 async function checkChannelUploads(channel) {
   if (!channel.active || channel.deletedAt || !channel.uploadsPlaylistId) return;
+  const recentCaptures = channel.liveClippingEnabled ? await prisma.creatorLiveCapture.findMany({
+    where: { creatorChannelId: channel.id }, orderBy: { createdAt: "desc" }, take: 8, select: { videoId: true },
+  }) : [];
+  const captureIds = new Set(recentCaptures.map(capture => capture.videoId));
   let pageToken;
   do {
     const result = await youtubeApi("playlistItems",{part:"snippet,contentDetails",playlistId:channel.uploadsPlaylistId,maxResults:50,...(pageToken ? {pageToken} : {})});
@@ -303,7 +317,10 @@ async function checkChannelUploads(channel) {
       const videoId = item.contentDetails?.videoId;
       const publishedAt = item.contentDetails?.videoPublishedAt;
       if (!/^[\w-]{11}$/.test(videoId || "")) continue;
-      if (publishedAt && new Date(publishedAt) < channel.createdAt) { reachedExisting = true; continue; }
+      if (publishedAt && new Date(publishedAt) < channel.createdAt) {
+        reachedExisting = true;
+        if (!captureIds.has(videoId)) continue;
+      }
       await enqueueUpload(channel,{videoId,channelId:channel.channelId,title:item.snippet?.title || "New upload",publishedAt});
     }
     pageToken = reachedExisting ? null : result.nextPageToken;
@@ -404,7 +421,7 @@ async function listChannels(userId) {
     active: channel.active, subscriptionStatus: channel.subscriptionStatus,
     lastError: channel.lastError, createdAt: channel.createdAt,
     liveClippingEnabled: channel.liveClippingEnabled, liveStatus: channel.liveStatus,
-    liveTitle: channel.liveTitle, lastLiveCheckAt: channel.lastLiveCheckAt, liveError: channel.liveError,
+    liveVideoId: channel.liveVideoId, liveTitle: channel.liveTitle, lastLiveCheckAt: channel.lastLiveCheckAt, liveError: channel.liveError,
     autoPostEnabled: channel.autoPostEnabled, autoPostSettings: channel.autoPostSettings, autoPostError: channel.autoPostError,
     autoPosts: channel.autoPosts,
     activity: channel.activity,
@@ -422,7 +439,7 @@ async function listChannels(userId) {
         ...video,
         generationJob: job ? {
           id: job.id, status: job.status, progress: job.progress,
-          stage: job.stage, errorMessage: job.errorMessage, clips,
+          stage: job.stage, errorMessage: job.errorMessage, clips, accessBlocked: isBlockedLiveJob(job),
           captionPreset: job.resultJson?.creatorCaptionPreset || null,
         } : null,
       };
@@ -539,8 +556,8 @@ router.post('/:id/test', apiHandler(async (req, res) => {
   if (video?.snippet?.channelId !== channel.channelId) throw routeError(400, 'Use a video published by this monitored creator.');
   if (video.snippet.liveBroadcastContent === 'live') {
     if (!channel.liveClippingEnabled) throw routeError(409, 'Enable live clipping before testing an active broadcast.');
-    await queueLiveCapture(channel, { id: video.id, title: video.snippet.title });
-    return res.json({ success: true, message: 'A bounded live section was queued. Check recent activity for progress.' });
+    const queued = await queueLiveCapture(channel, { id: video.id, title: video.snippet.title });
+    return res.json({ success: true, message: queued ? 'Live capture queued.' : 'This stream already has an attempt. Check Activity for its status.' });
   }
   const existing = await prisma.creatorVideo.findUnique({ where: { creatorChannelId_videoId: { creatorChannelId: channel.id, videoId: video.id } } });
   if (existing?.generationJobId) {
