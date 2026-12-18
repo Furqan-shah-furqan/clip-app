@@ -22,9 +22,16 @@ function monitor() {
   let fail = false, discoveryError = false, deleted = false, lock = Promise.resolve();
   const db = {
     $transaction: async fn => { const previous = lock; let unlock; lock = new Promise(r => unlock = r); await previous; try { return await fn(db); } finally { unlock(); } },
-    creatorChannel: { findUnique: async () => channel, update: async ({ data }) => Object.assign(channel, data) },
+    creatorChannel: {
+      findUnique: async () => channel,
+      update: async ({ data }) => Object.assign(channel, data),
+      updateMany: async ({ where, data }) => {
+        if (!where.OR || channel.liveStatus !== "LIVE" || channel.liveVideoId === where.OR[1].liveVideoId) Object.assign(channel, data);
+      },
+    },
     creatorLiveCapture: {
-      findMany: async ({ where, take }) => captures.filter(c => c.creatorChannelId === where.creatorChannelId && (!where.status || where.status === c.status)).slice().reverse().slice(0, take),
+      findMany: async ({ where, take }) => captures.filter(c => c.creatorChannelId === where.creatorChannelId &&
+        (!where.status || where.status === c.status) && (!where.videoId || where.videoId === c.videoId)).slice().reverse().slice(0, take),
       findFirst: async ({ where }) => captures.find(c => c.videoId === where.videoId),
       findUnique: async ({ where }) => { const key = where.creatorChannelId_videoId_windowStart; return captures.find(c => c.videoId === key.videoId && +c.windowStart === +key.windowStart); },
       create: async ({ data }) => { const capture = { id: 'capture-' + captures.length, status: 'QUEUEING', ...data }; captures.push(capture); return capture; },
@@ -33,6 +40,7 @@ function monitor() {
     generationJob: {
       create: async ({ data }) => { const job = { id: 'job-' + jobs.length, ...data }; jobs.push(job); return job; },
       findUnique: async ({ where }) => jobs.find(j => j.id === where.id),
+      findFirst: async ({ where }) => jobs.find(j => where.id.in.includes(j.id) && j.userId === where.userId && !where.status.notIn.includes(j.status)),
     },
   };
   const h = load('creatorLiveService', {
@@ -67,6 +75,40 @@ test('a members-only stream does not keep requeuing and the next stream can run'
   assert.equal(m.jobs.length, 2);
   const { lookupError } = require('../server/services/liveCaptureService');
   assert.equal(lookupError(new Error('Join this channel to get access to members-only content')).code, 'LIVE_SOURCE_RESTRICTED');
+});
+
+test('old auth failures and new blocked jobs stop repeated attempts and let the replay run', async () => {
+  for (const saved of [
+    { stage: 'Generation failed', errorMessage: 'Sign in to confirm (LIVE_AUTH_REQUIRED)' },
+    { stage: 'Live capture blocked' },
+  ]) {
+    const m = monitor();
+    const now = new Date('2026-11-29T12:00:01Z');
+    const video = { id: 'liveVideo01', snippet: { title: 'Live', liveBroadcastContent: 'live' } };
+    await m.api.queueLiveCapture(m.channel, video, now);
+    Object.assign(m.jobs[0], { status: 'FAILED', ...saved });
+    await m.api.queueLiveCapture(m.channel, video, new Date(+now + 300000));
+    assert.equal(m.jobs.length, 1);
+    const replay = { ...video, liveStreamingDetails: { actualEndTime: '2026-11-29T13:00:00Z' } };
+    assert.equal(await m.api.handleLiveVideo(m.channel, replay), false);
+    // A late update for the replay must not replace the new active broadcast.
+    await m.api.handleLiveVideo(m.channel, { ...video, id: 'liveVideo02' });
+    await m.api.handleLiveVideo(m.channel, replay);
+    assert.equal(m.channel.liveVideoId, 'liveVideo02');
+    assert.equal(m.channel.liveStatus, 'LIVE');
+  }
+});
+
+test('a terminal transient failure stops creating captures for thirty minutes', async () => {
+  const m = monitor();
+  const video = { id: 'liveVideo01' };
+  const now = new Date('2026-11-29T12:00:01Z');
+  await m.api.queueLiveCapture(m.channel, video, now);
+  Object.assign(m.jobs[0], { status: 'FAILED', completedAt: now });
+  await m.api.queueLiveCapture(m.channel, video, new Date(+now + 300000));
+  assert.equal(m.jobs.length, 1);
+  await m.api.queueLiveCapture(m.channel, video, new Date(+now + 1800000));
+  assert.equal(m.jobs.length, 2);
 });
 
 test('upcoming broadcasts wait, active broadcasts queue, and sampled archives do not download again', async () => {

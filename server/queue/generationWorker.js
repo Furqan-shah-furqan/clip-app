@@ -16,8 +16,8 @@ const {
 } = require("../services/smartGenerationService");
 const { terminateJobProcess } = require("../services/smartClipService");
 const { reconcileInterruptedJobs } = require("../services/generationRecoveryService");
-const { liveJobAllowed } = require("../services/creatorLiveService");
-const { prepareLiveCapture } = require("../services/liveCaptureService");
+const { liveJobAllowed, LIVE_BLOCKED_STAGE } = require("../services/creatorLiveService");
+const { prepareLiveCapture, LIVE_ACCESS_ERRORS } = require("../services/liveCaptureService");
 const { queueCreatorAutoPosts } = require("../services/creatorAutoPostService");
 const { captionCreatorClip } = require("../services/creatorCaptionService");
 const { recordActivity } = require('../services/creatorActivityService');
@@ -311,18 +311,18 @@ const generationWorker = new Worker(
         return { cancelled: true };
       }
 
-      const restricted = err.code === "LIVE_SOURCE_RESTRICTED";
-      const cleanMsg = restricted || err.code === "CREATOR_SOURCE_UNAVAILABLE" ? err.message
+      const accessBlocked = LIVE_ACCESS_ERRORS.has(err.code);
+      const cleanMsg = accessBlocked || err.code === "CREATOR_SOURCE_UNAVAILABLE" ? err.message
         : (dbJob.requestJson?.metadata?.creatorLiveCaptureId || dbJob.requestJson?.metadata?.creatorTestMode) && err.code === "LIVE_CAPTURE_FAILED"
         ? err.message : dbJob.requestJson?.metadata?.creatorLiveCaptureId && /^P[12]\d{3}$/.test(err.code || "")
           ? "The database is temporarily unavailable. The live section will retry."
           : cleanSmartClipError(err);
       const maxAttempts = job.opts.attempts || 3;
       const currentAttempt = (job.attemptsMade || 0) + 1;
-      const isFinalAttempt = restricted || currentAttempt >= maxAttempts;
+      const isFinalAttempt = accessBlocked || currentAttempt >= maxAttempts;
 
       if (isFinalAttempt) {
-        await recordActivity(dbJob.requestJson?.metadata?.creatorChannelId, `${generationJobId}:failed`, restricted ? 'Source unavailable' : 'Failed', cleanMsg).catch(() => {});
+        await recordActivity(dbJob.requestJson?.metadata?.creatorChannelId, `${generationJobId}:failed`, accessBlocked ? 'Source unavailable' : 'Failed', cleanMsg).catch(() => {});
         console.error(
           `[GenerationWorker][${generationJobId}] Final attempt ${currentAttempt}/${maxAttempts} failed: ${cleanMsg}`
         );
@@ -331,7 +331,7 @@ const generationWorker = new Worker(
           data: {
             status: "FAILED",
             errorMessage: cleanMsg.slice(0, 500),
-            stage: restricted ? "Source restricted" : `Generation failed: ${cleanMsg.slice(0, 100)}`,
+            stage: accessBlocked ? LIVE_BLOCKED_STAGE : `Generation failed: ${cleanMsg.slice(0, 100)}`,
             completedAt: new Date(),
           },
         });
@@ -349,7 +349,7 @@ const generationWorker = new Worker(
         });
       }
 
-      throw restricted ? new UnrecoverableError(cleanMsg) : err;
+      throw accessBlocked ? new UnrecoverableError(cleanMsg) : err;
     } finally {
       if (capturedSource) fs.rmSync(capturedSource, { force: true });
       currentActiveJobId = null;

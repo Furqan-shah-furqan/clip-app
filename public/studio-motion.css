@@ -296,6 +296,10 @@ body[data-cf-theme="light"] .ui-ripple-dot { background: var(--cf-ink); }
   min-height: 56px !important;
 }
 :root body[data-cf-theme] .cf-search-main:focus-within { outline: none; }
+:root body[data-cf-theme] .cf-search-main > .cf-search-input:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
 
 /* Shared iPhone-style chassis. Its inner surface stays 9:16 for crop alignment. */
 :root {

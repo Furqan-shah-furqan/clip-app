@@ -4,6 +4,7 @@ const { spawn } = require("node:child_process");
 const axios = require("axios");
 const { getYtDlpPath, getFfmpegPath, buildYtDlpBaseArgs, resolveYouTubeCookieFile, runCommand } = require("./youtubeDownloader");
 const captureError = message => Object.assign(new Error(message), { code: "LIVE_CAPTURE_FAILED" });
+const LIVE_ACCESS_ERRORS = new Set(["LIVE_SOURCE_RESTRICTED", "LIVE_AUTH_REQUIRED", "LIVE_ACCESS_BLOCKED"]);
 
 function lookupError(error) {
   const text = String(error?.message || "");
@@ -15,9 +16,9 @@ function lookupError(error) {
   } else if (/members.only|join this channel|private video/i.test(text)) {
     code = "LIVE_SOURCE_RESTRICTED"; message = "This YouTube video is private or members-only. ClipFlow will wait for an accessible upload.";
   } else if (/confirm.*not a bot|sign in|login required|cookies.*expired/i.test(text)) {
-    code = "LIVE_AUTH_REQUIRED"; message = "YouTube rejected this server's session or IP. Verify the active cookies and live-source access.";
+    code = "LIVE_AUTH_REQUIRED"; message = "YouTube requires sign-in or a bot check before ClipFlow can read this stream.";
   } else if (/403|429|proof of origin|PO Token/i.test(text)) {
-    code = "LIVE_ACCESS_BLOCKED"; message = "YouTube blocked live access from this server. Check the downloader and server cookies.";
+    code = "LIVE_ACCESS_BLOCKED"; message = "YouTube blocked this server from reading the live stream.";
   } else if (/no playable|(?:requested )?formats?.*(?:not available|returned)|only images/i.test(text)) {
     code = "LIVE_FORMATS_UNAVAILABLE"; message = "YouTube did not provide a playable video stream to this server.";
   }
@@ -166,7 +167,7 @@ async function prepareLiveCapture({ payload, sourceDir, isCancelled, onProgress,
   const info = await liveInfo(`https://www.youtube.com/watch?v=${videoId}`, true)
     .then(info => verifyLiveOwner(info, channelId))
     .catch(error => {
-      if (error.code === "LIVE_SOURCE_RESTRICTED") throw error;
+      if (LIVE_ACCESS_ERRORS.has(error.code)) throw error;
       throw captureError(error.liveLookupError ? error.message : "YouTube could not open or verify this live stream. ClipFlow will try the next section.");
     });
   if ((!testMode && !info.is_live) || info.channel_id !== channelId) throw captureError("This creator is no longer live. Waiting for the next broadcast.");
@@ -197,4 +198,4 @@ async function prepareLiveCapture({ payload, sourceDir, isCancelled, onProgress,
   }
 }
 
-module.exports = { findChannelLive, prepareLiveCapture, captureStream, lookupError };
+module.exports = { findChannelLive, prepareLiveCapture, captureStream, lookupError, LIVE_ACCESS_ERRORS };

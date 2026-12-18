@@ -76,27 +76,40 @@
   };
   const jobLabel = video => {
     const state = video.generationJob?.status || video.status;
-    if (state === "FAILED" && video.generationJob?.stage === "Source restricted") return "Source unavailable";
+    if (video.generationJob?.accessBlocked) return video.isLiveCapture ? "Capture blocked" : "Source unavailable";
     if (video.isLiveCapture && !["COMPLETED", "FAILED", "CANCELLED"].includes(state)) {
       if (video.generationJob?.stage?.startsWith("Recording a ")) return "Recording live section";
       if (video.generationJob?.stage?.startsWith("Connecting to the creator")) return "Connecting to live";
     }
     return ({ QUEUED: "Queued", QUEUEING: "Waiting for queue", TRANSCRIBING: "Finding moments", ANALYZING: "Finding moments", SELECTING_MOMENTS: "Selecting clips", DOWNLOADING: "Downloading", RENDERING: "Rendering clips", FINALIZING: "Finishing clips", AWAITING_UPLOAD: "Source upload needed", COMPLETED: "Clips ready", FAILED: "Generation failed", CANCELLED: "Cancelled" })[state] || "Queued";
   };
+  const liveIndicator = channel => {
+    if (!channel.active) return ["paused", "Monitoring paused"];
+    if (!channel.liveClippingEnabled) return ["off", "Live clipping off"];
+    if (channel.liveStatus !== "LIVE") {
+      return ["waiting", ({ UPCOMING: "Waiting for stream to start", ENDED: "Stream ended", ERROR: "Live check needs attention" })[channel.liveStatus] || "Watching for live streams"];
+    }
+    const capture = channel.videos.find(video => video.isLiveCapture && video.videoId === channel.liveVideoId);
+    if (!capture) return ["live", "Live detected"];
+    if (capture.generationJob?.accessBlocked) return ["blocked", "Live detected · Capture blocked"];
+    if (capture.generationJob?.status === "FAILED") return ["blocked", "Live detected · Capture failed"];
+    const label = jobLabel(capture);
+    return ["live", `Live detected · ${label === "Queued" ? "Capture queued" : label}`];
+  };
   const renderUpload = video => {
-    const row = make("div", "creator-upload");
+    const row = make("li", "creator-activity-event creator-upload");
     const left = make("div", "creator-upload-copy");
     const link = make("a", "creator-upload-title", video.title || "New upload");
     link.href = escapeUrl(video.videoUrl);
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     left.append(link, make("p", "creator-upload-meta", `${video.isLiveCapture ? "Live section" : "Uploaded"} ${dateLabel(video.publishedAt)}`));
-    const right = make("div");
+    const right = make("div", "creator-upload-actions");
     const state = video.generationJob?.status || video.status;
     const stateLabel = make("span", "creator-upload-status", jobLabel(video));
     stateLabel.dataset.status = state;
     right.append(stateLabel);
-    if (state === "FAILED" && video.generationJob?.stage !== "Source restricted" && !video.isLiveCapture) {
+    if (state === "FAILED" && !video.generationJob?.accessBlocked && !video.isLiveCapture) {
       const retry = make("button", "creator-action", "Retry clips");
       retry.type = "button";
       retry.dataset.action = "retry-video";
@@ -105,8 +118,12 @@
       right.append(retry);
     }
     row.append(left, right);
-    const message = video.generationJob?.errorMessage || video.errorMessage || (state === "AWAITING_UPLOAD" ? video.generationJob?.stage : "");
-    if (message) row.append(make("p", "creator-channel-error", message));
+    let message = video.generationJob?.errorMessage || video.errorMessage || (state === "AWAITING_UPLOAD" ? video.generationJob?.stage : "");
+    if (video.generationJob?.accessBlocked) {
+      message = /LIVE_SOURCE_RESTRICTED/.test(message) ? "YouTube requires access to this private or members-only video."
+        : "YouTube blocked the live feed from this server. ClipFlow can try the replay when it becomes available.";
+    }
+    if (message) row.append(make("p", "creator-upload-error", message));
     const clips = video.generationJob?.clips || [];
     if (clips.length) {
       if (state === "COMPLETED" && !video.isLiveCapture) {
@@ -194,9 +211,11 @@
     liveToggle.dataset.channelId = channel.id;
     liveToggle.dataset.active = String(Boolean(channel.liveClippingEnabled));
     liveToggle.setAttribute("aria-pressed", String(Boolean(channel.liveClippingEnabled)));
-    const liveText = !channel.active ? "Monitoring paused" : !channel.liveClippingEnabled ? "Live clipping disabled"
-      : ({ LIVE: "Live now, sampling short sections", UPCOMING: "Scheduled, waiting to start", ENDED: "Stream ended", ERROR: "Live check needs attention" })[channel.liveStatus] || "Waiting for a live stream";
-    liveControls.append(liveToggle, make("span", channel.liveStatus === "LIVE" ? "creator-upload-meta live-badge" : "creator-upload-meta", liveText));
+    const [liveState, liveText] = liveIndicator(channel);
+    const liveBadge = make("span", "creator-live-badge", liveText);
+    liveBadge.dataset.state = liveState;
+    liveBadge.title = channel.liveTitle || "";
+    liveControls.append(liveBadge, liveToggle);
     const check = make('button', 'creator-action', 'Check live now'); check.type = 'button'; check.dataset.action = 'check-live'; check.dataset.channelId = channel.id;
     check.disabled = !channel.active || !channel.liveClippingEnabled; liveControls.append(check);
     if (channel.lastLiveCheckAt) liveControls.append(make('span','creator-upload-meta', `Last check: ${dateLabel(channel.lastLiveCheckAt)}`));
@@ -250,41 +269,50 @@
     if (channel.autoPostError) card.append(make('p', 'creator-channel-error', channel.autoPostError));
 
     if (channel.lastError) card.append(make("p", "creator-channel-error", channel.lastError));
-    const activity = make("div", "creator-upload-list");
-    const uploadsHeading = make("h3", "creator-upload-heading");
-    uploadsHeading.append(make("span", "", "Recent uploads & captures"));
-    const activityCount = channel.videos.length;
-    const uploadCount = make("span", "creator-upload-count", String(activityCount));
-    uploadCount.setAttribute("aria-label", `${activityCount} recent uploads and captures`);
-    uploadsHeading.append(uploadCount);
-    activity.append(uploadsHeading);
+    const activity = make("section", "creator-upload-list");
+    activity.append(make("h3", "creator-upload-heading", "Activity"));
     const eventList = make("ul", "creator-activity-list");
+    const events = [];
+    const displayedPostIds = new Set();
+    const seenCaptures = new Set();
+    for (const video of channel.videos) {
+      const duplicateFailure = video.isLiveCapture && video.generationJob?.status === "FAILED" && seenCaptures.has(video.videoId);
+      if (duplicateFailure) continue;
+      if (video.isLiveCapture) seenCaptures.add(video.videoId);
+      video.creatorChannelId = channel.id;
+      const row = renderUpload(video);
+      const posts = (channel.autoPosts || []).filter(post => post.automationKey?.startsWith(`${video.generationJob?.id}:`));
+      for (const post of posts) {
+        displayedPostIds.add(post.id);
+        const posting = make('div', 'creator-auto-post');
+        posting.append(make('span', '', `${post.platform === 'YOUTUBE' ? 'YouTube' : 'Instagram'}, ${post.status.toLowerCase()}, ${dateLabel(post.scheduledFor)}`));
+        if (post.errorMessage) posting.append(make('span', 'creator-upload-error', post.errorMessage));
+        const link = make('a', '', 'Manage post');
+        link.href = '/publish.html';
+        if (/^https:\/\/(www\.)?(youtube\.com|instagram\.com)\//.test(post.platformPostUrl || '')) {
+          link.href = post.platformPostUrl;
+          link.textContent = 'View post';
+        } else if (post.status === 'PUBLISHED' && post.platform === 'YOUTUBE' && /^[\w-]{11}$/.test(post.platformPostId || '')) {
+          link.href = `https://www.youtube.com/watch?v=${post.platformPostId}`;
+          link.textContent = 'View post';
+        }
+        posting.append(link); row.append(posting);
+      }
+      events.push({ row, date: video.createdAt || video.publishedAt });
+    }
     for (const event of channel.activity || []) {
+      const publishingEvent = ["Queued", "Posted"].includes(event.stage) || event.message?.endsWith("Reconnect this account or retry from Publishing.");
+      if (!publishingEvent || displayedPostIds.has(event.key?.split(":")[0])) continue;
       const entry = make('li','creator-activity-event');
       entry.append(make('strong','',event.stage),make('span','',event.message),make('time','',dateLabel(event.createdAt)));
       if (event.url && /^https:\/\/(www\.)?(youtube\.com|instagram\.com)\//.test(event.url)) {
         const link=make('a','','View post');link.href=event.url;link.target='_blank';link.rel='noopener noreferrer';entry.append(link);
       }
-      eventList.append(entry);
+      events.push({ row: entry, date: event.createdAt });
     }
-    if (channel.videos.length) channel.videos.forEach(video => {
-      video.creatorChannelId = channel.id;
-      const row = renderUpload(video);
-      for (const post of (channel.autoPosts || []).filter(post => post.automationKey?.startsWith(`${video.generationJob?.id}:`))) {
-        const posting = make('div', 'creator-auto-post');
-        posting.append(make('span', '', `${post.platform === 'YOUTUBE' ? 'YouTube' : 'Instagram'}, ${post.status.toLowerCase()}, ${dateLabel(post.scheduledFor)}`));
-        if (post.errorMessage) posting.append(make('span', 'creator-channel-error', post.errorMessage));
-        const link = make('a', '', post.status === 'PUBLISHED' && post.platform === 'YOUTUBE' ? 'View post' : 'Manage post');
-        link.href = post.platformPostUrl && /^https:\/\/(www\.)?(youtube\.com|instagram\.com)\//.test(post.platformPostUrl) ? post.platformPostUrl : post.status === 'PUBLISHED' && post.platform === 'YOUTUBE' && /^[\w-]{11}$/.test(post.platformPostId || '') ? `https://www.youtube.com/watch?v=${post.platformPostId}` : '/publish.html';
-        if (post.platformPostUrl) link.textContent = 'View post';
-        posting.append(link); row.append(posting);
-      }
-      activity.append(row);
-    });
-    else if (!channel.activity?.length) activity.append(make("div", "creator-empty", 'No activity yet. Start monitoring to see clips here.'));
-    if (eventList.children.length) {
-      activity.append(make("h3", "creator-upload-heading", "Recent activity"), eventList);
-    }
+    events.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+    for (const event of events) eventList.append(event.row);
+    activity.append(events.length ? eventList : make("p", "creator-upload-meta", "New uploads and live captures will appear here."));
     card.append(activity);
     return card;
   };
@@ -310,8 +338,11 @@
       channels.forEach((channel, index) => {
         const name = channel.title || "YouTube channel";
         const button = make("button", "creator-pick");
+        const [liveState, liveText] = liveIndicator(channel);
+        const isLive = liveState === "live" || liveState === "blocked";
         button.setAttribute("aria-label", name);
-        button.title = name;
+        button.title = isLive ? `${name} · ${liveText}` : name;
+        if (isLive) button.dataset.live = liveState;
         button.append(make("span", "creator-pick-fallback", name.trim().slice(0, 1).toUpperCase()));
         if (channel.thumbnailUrl) {
           const photo = make("img", "creator-pick-photo");
@@ -459,6 +490,6 @@
   });
   load();
   window.setInterval(() => {
-    if (!captionJobsPending && !list.querySelector('details[open]') && !list.contains(document.activeElement)) load();
+    if (!captionJobsPending && !list.querySelector('details[open], .cf-select-trigger[aria-expanded=true]') && !list.contains(document.activeElement)) load();
   }, 30000);
 })();

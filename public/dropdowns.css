@@ -19,6 +19,7 @@ body:not(.theme-light) .cf-select-trigger,body:not(.theme-light) .cf-select-menu
 .cf-select-menu[hidden] { display:none !important; }
 .cf-select-menu-title { margin:0 var(--length-4px) var(--length-6px); padding:var(--length-8px) var(--length-7px); font-size:var(--length-12px); line-height:var(--length-20px); opacity:.65; border-bottom:var(--length-1px) solid var(--menu-line); }
 .cf-select-option { display:flex; align-items:center; gap:var(--length-10px); padding:var(--length-10px) var(--length-12px); min-height:var(--length-40px); box-sizing:border-box; border-radius:var(--length-15px); font-size:var(--length-14px); line-height:var(--length-20px); cursor:pointer; outline:none; }
+:root body[data-cf-theme] .cf-select-option { border-radius:var(--length-15px); background-clip:padding-box; }
 .cf-select-option::after { content:''; margin-left:auto; width:var(--length-16px); flex:none; }
 .cf-select-option[aria-selected=true]::after { content:'✓'; }@media (hover: hover) and (pointer: fine) {
 .cf-select-option[aria-selected=true],.cf-select-option:focus,.cf-select-option:hover { background:var(--menu-row); }}

@@ -8,19 +8,24 @@ const {createRequire} = require('node:module');
 
 function monitor() {
   const channel = {id:'monitor',userId:'owner',channelId:'UC'+'a'.repeat(22),active:true,createdAt:new Date('2026-01-01'),uploadsPlaylistId:'uploads',hubSecret:'test-secret'};
-  const videos = new Map(), jobs = new Map(), queued = [];
+  const videos = new Map(), jobs = new Map(), queued = [], captures = [];
   let failQueue = false;
   let apiVideo = {id:'newVideo001',snippet:{channelId:channel.channelId,publishedAt:'2026-02-01T00:00:00Z',title:'New upload'},contentDetails:{duration:'PT2M'},status:{uploadStatus:'processed'}};
   const prisma = {
     $queryRaw:async()=>[],
     $transaction:async callback=>callback(prisma),
     creatorChannel:{findUnique:async()=>channel,findFirst:async({where})=>where.userId===channel.userId && where.id===channel.id ? channel : null,update:async()=>channel,findMany:async options=>options?.cursor ? [] : [channel]},
+    creatorLiveCapture:{findMany:async()=>captures,findFirst:async({where})=>captures.find(capture=>capture.videoId===where.videoId)},
     creatorVideo:{
       findUnique:async ({where})=> where.id ? videos.get(where.id) : [...videos.values()].find(v=>v.videoId===where.creatorChannelId_videoId.videoId),
       create:async ({data})=>{if([...videos.values()].some(v=>v.videoId===data.videoId)) throw Object.assign(Error(),{code:'P2002'});const v={id:'video-'+videos.size,...data};videos.set(v.id,v);return v;},
       upsert:async ({where,create,update})=>{const current=[...videos.values()].find(v=>v.videoId===where.creatorChannelId_videoId.videoId);if(current)return Object.assign(current,update);const v={id:'video-'+videos.size,...create};videos.set(v.id,v);return v;},
       update:async ({where,data})=>Object.assign(videos.get(where.id),data),
-      updateMany:async ({where,data})=>{const v=videos.get(where.id);if(v?.generationJobId===where.generationJobId)Object.assign(v,data);},
+      updateMany:async ({where,data})=>{
+        const v=videos.get(where.id);
+        if(!v || (where.status && v.status!==where.status) || (where.generationJobId && v.generationJobId!==where.generationJobId)) return {count:0};
+        Object.assign(v,data); return {count:1};
+      },
       findMany:async()=>[...videos.values()].filter(v=>v.status==='QUEUEING'),
     },
     generationJob:{create:async ({data})=>{const job={id:'job-'+jobs.size,...data};jobs.set(job.id,job);return job;},findUnique:async ({where})=>jobs.get(where.id)},
@@ -37,7 +42,7 @@ function monitor() {
   };
   const context={require:name=>dependencies[name] || realRequire(name),module:{exports:{}},process:{env:{YOUTUBE_API_KEY:'test-only'}},console:{log(){},info(){},warn(){},error(){}},URL,URLSearchParams,Buffer,setTimeout,setInterval};
   vm.runInNewContext(fs.readFileSync(filename,'utf8'),context);
-  return {api:context.module.exports,channel,videos,jobs,queued,entry:{videoId:apiVideo.id,channelId:channel.channelId,title:'New upload'},setVideo:value=>apiVideo=value,video:()=>apiVideo,setQueueFailure:value=>failQueue=value};
+  return {api:context.module.exports,channel,videos,jobs,queued,captures,entry:{videoId:apiVideo.id,channelId:channel.channelId,title:'New upload'},setVideo:value=>apiVideo=value,video:()=>apiVideo,setQueueFailure:value=>failQueue=value};
 }
 
 test('new upload automatically creates one owned job and repeat delivery creates no duplicates',async()=>{
@@ -65,6 +70,19 @@ test('queue outage retains the job and a later delivery retries the same job',as
 test('playlist fallback discovers a missed upload and does not duplicate it',async()=>{
   const m=monitor();await m.api.checkChannelUploads(m.channel);await m.api.checkChannelUploads(m.channel);
   assert.equal(m.jobs.size,1);assert.equal(m.queued.length,1);
+});
+
+test('a replay for a monitored live capture can queue even if the broadcast was seeded as an older upload',async()=>{
+  const m=monitor();
+  m.channel.liveClippingEnabled=true;
+  m.captures.push({id:'capture',videoId:m.entry.videoId});
+  m.videos.set('seeded',{id:'seeded',videoId:m.entry.videoId,creatorChannelId:m.channel.id,status:'EXISTING'});
+  m.setVideo({...m.video(), snippet:{...m.video().snippet,publishedAt:'2025-12-31T23:50:00Z'},
+    liveStreamingDetails:{actualEndTime:'2026-01-01T01:00:00Z'}});
+  await m.api.checkChannelUploads(m.channel);
+  await m.api.checkChannelUploads(m.channel);
+  assert.equal(m.jobs.size,1);
+  assert.equal(m.videos.get('seeded').status,'QUEUED');
 });
 
 test('background poll recovers pending queue delivery without creating another job',async()=>{
