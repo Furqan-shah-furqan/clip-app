@@ -55,7 +55,8 @@ async function queueLiveCapture(channel, video, now = new Date()) {
       requestJson: { sourceType: "youtube", sourceUrl: `https://www.youtube.com/watch?v=${video.id}`,
         maxClips: 3, aspectRatio: "9:16", clipLengthSec: 30, minDurationSec: 15, maxDurationSec: 60,
         metadata: { title: created.title, creatorChannelId: channel.id, creatorLiveCaptureId: created.id,
-          creatorCaptionPreset: channel.autoPostSettings?.captionPreset || "random",
+          creatorCaptionPreset: current.autoPostSettings?.captionPreset || "random",
+          creatorAutoFacecam: current.autoPostSettings?.autoFacecam === true,
           liveVideoId: video.id, liveChannelId: channel.channelId } },
     } });
     return tx.creatorLiveCapture.update({ where: { id: created.id }, data: { generationJobId: job.id } });

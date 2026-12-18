@@ -12,6 +12,20 @@
   const next = document.getElementById("creatorNext");
   const pageLabel = document.getElementById("creatorPage");
   const count = document.getElementById("creatorCount");
+  const setupDialog = document.getElementById("creatorSetupDialog");
+  const setupForm = document.getElementById("creatorSetupForm");
+  const setupPresets = document.getElementById("creatorSetupPresets");
+  const setupFacecam = document.getElementById("creatorSetupFacecam");
+  const setupTitle = document.getElementById("creatorSetupTitle");
+  const setupStep = document.getElementById("creatorSetupStep");
+  const setupError = document.getElementById("creatorSetupError");
+  const setupNext = document.getElementById("creatorSetupNext");
+  const setupBack = document.getElementById("creatorSetupBack");
+  const setupCancel = document.getElementById("creatorSetupCancel");
+  const notifications = document.getElementById("creatorNotifications");
+  const notificationsFeed = document.getElementById("creatorNotificationsFeed");
+  const notificationsToggle = document.getElementById("creatorNotificationsToggle");
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   let channels = [];
   let accounts = [];
   let page = 0;
@@ -57,6 +71,46 @@
     return Number.isNaN(date.getTime()) ? "Recently detected" : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   };
   const captionOptions = [["random", "Random preset per clip"], ...window.CAPTION_PRESETS.map(preset => [preset.id, preset.name])];
+  for (const [id, name] of captionOptions) {
+    const label = make("label", "creator-setup-preset");
+    const option = make("input");
+    option.type = "radio";
+    option.name = "captionPreset";
+    option.value = id;
+    option.defaultChecked = id === "random";
+    label.append(option, document.createTextNode(name));
+    setupPresets.append(label);
+  }
+  const loadNotifications = async () => {
+    try {
+      const data = await request(`/api/creators/notifications?timeZone=${encodeURIComponent(timeZone)}`);
+      const feed = make("ul", "creator-activity-list");
+      const notices = data.notifications || [];
+      for (const notice of notices) {
+        const date = new Date(`${notice.day}T12:00:00Z`);
+        const when = notice.today ? "today" : `on ${date.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })}`;
+        const platform = notice.platform === "INSTAGRAM" ? "Instagram" : "YouTube";
+        const noun = notice.count === 1 ? "clip" : "clips";
+        feed.append(make("li", "creator-activity-event", `${notice.count} ${noun} posted to ${platform} ${when}`));
+      }
+      notificationsFeed.replaceChildren(notices.length ? feed : make("p", "", "No clips posted in the last 7 days."));
+    } catch (error) {
+      notificationsFeed.textContent = error.message;
+    }
+  };
+  notificationsToggle.addEventListener("click", () => {
+    notificationsToggle.setAttribute("aria-expanded", "true");
+    notificationsFeed.textContent = "Loading notifications…";
+    notifications.showModal();
+    loadNotifications();
+  });
+  document.getElementById("creatorNotificationsClose").addEventListener("click", () => notifications.close());
+  notifications.addEventListener("close", () => notificationsToggle.setAttribute("aria-expanded", "false"));
+  notifications.addEventListener("click", event => {
+    if (event.target !== notifications) return;
+    const rect = notifications.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) notifications.close();
+  });
   const postingTimes = Array.from({ length: 96 }, (_, index) => {
     const time = `${String(Math.floor(index / 4)).padStart(2, "0")}:${String(index % 4 * 15).padStart(2, "0")}`;
     return [time, time];
@@ -117,15 +171,17 @@
       retry.dataset.videoId = video.id;
       right.append(retry);
     }
-    row.append(left, right);
+    left.append(right);
+    row.append(left);
     let message = video.generationJob?.errorMessage || video.errorMessage || (state === "AWAITING_UPLOAD" ? video.generationJob?.stage : "");
     if (video.generationJob?.accessBlocked) {
       message = /LIVE_SOURCE_RESTRICTED/.test(message) ? "YouTube requires access to this private or members-only video."
         : "YouTube blocked the live feed from this server. ClipFlow can try the replay when it becomes available.";
     }
-    if (message) row.append(make("p", "creator-upload-error", message));
+    if (message) left.append(make("p", "creator-upload-error", message));
     const clips = video.generationJob?.clips || [];
     if (clips.length) {
+      row.classList.add("creator-upload-with-clips");
       if (state === "COMPLETED" && !video.isLiveCapture) {
         const captions = make("form", "creator-caption-form");
         captions.dataset.captionChannel = video.creatorChannelId;
@@ -133,10 +189,10 @@
         const apply = make("button", "creator-action", "Apply to all clips");
         apply.type = "submit";
         captions.append(selectField("preset", "Caption preset", captionOptions, video.generationJob.captionPreset || "random"), apply);
-        row.append(captions);
+        left.append(captions);
       }
       if (clips.some(clip => clip.captionError)) {
-        row.append(make("p", "creator-caption-form creator-channel-error", "Some clips could not be captioned and were held from auto-posting."));
+        left.append(make("p", "creator-upload-error", "Some clips could not be captioned and were held from auto-posting."));
       }
       const output = make("div", "creator-generated-clips");
       output.setAttribute("aria-label", "Generated clips");
@@ -230,6 +286,10 @@
     enableLabel.append(enable, document.createTextNode('Automatically post future clips'));
     autoForm.append(enableLabel);
     const settings = channel.autoPostSettings || {};
+    const facecamLabel = make('label', 'creator-auto-check');
+    const facecam = make('input'); facecam.type = 'checkbox'; facecam.name = 'autoFacecam'; facecam.checked = settings.autoFacecam === true;
+    facecamLabel.append(facecam, document.createTextNode('Auto-detect facecam for new clips'));
+    autoForm.append(facecamLabel);
     const targets = make('fieldset', 'creator-auto-targets');
     targets.append(make('legend', '', 'Post to your connected accounts'));
     const supported = accounts.filter(account => ['YOUTUBE', 'INSTAGRAM'].includes(account.platform));
@@ -399,20 +459,63 @@
     } finally { list.removeAttribute("aria-busy"); }
   };
   const showError = message => { status.textContent = message; status.classList.add("is-error"); };
-  form.addEventListener("submit", async event => {
+  const showSetupStep = facecam => {
+    setupPresets.hidden = facecam;
+    setupFacecam.hidden = !facecam;
+    setupStep.textContent = facecam ? "Step 3 of 3" : "Step 2 of 3";
+    setupTitle.textContent = facecam ? "Set up facecam" : "Choose a caption style";
+    setupNext.textContent = facecam ? "Start monitoring" : "Continue";
+    setupError.hidden = true;
+    if (setupDialog.open) setupTitle.focus();
+  };
+  form.addEventListener("submit", event => {
     event.preventDefault();
-    submit.disabled = true;
-    status.classList.remove("is-error");
-    status.textContent = "Resolving the YouTube channel and enabling upload notifications…";
+    if (submit.disabled) return;
+    setupForm.reset();
+    showSetupStep(false);
+    setupDialog.showModal();
+    setupTitle.focus();
+  });
+  setupCancel.addEventListener("click", () => setupDialog.close());
+  setupBack.addEventListener("click", () => {
+    if (!setupFacecam.hidden) showSetupStep(false);
+    else { setupDialog.close(); input.focus(); }
+  });
+  setupDialog.addEventListener("cancel", event => {
+    if (setupNext.disabled) event.preventDefault();
+  });
+  setupForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (setupNext.disabled) return;
+    if (setupFacecam.hidden) return showSetupStep(true);
+    setupNext.disabled = setupBack.disabled = setupCancel.disabled = true;
+    setupNext.textContent = "Starting…";
+    setupError.hidden = true;
     try {
-      const data = await request("/api/creators", { method: "POST", body: JSON.stringify({ url: input.value, liveClippingEnabled: document.getElementById("creatorLiveEnabled").checked }) });
+      const data = await request("/api/creators", { method: "POST", body: JSON.stringify({
+        url: input.value, liveClippingEnabled: document.getElementById("creatorLiveEnabled").checked,
+        captionPreset: setupForm.elements.captionPreset.value, autoFacecam: setupForm.elements.autoFacecam.checked,
+      }) });
       input.value = "";
-      status.textContent = data.message || "Creator added.";
+      setupDialog.close();
+      page = 0;
+      status.classList.remove("is-error");
       await load();
+      status.textContent = data.message || "Creator added.";
     } catch (error) {
-      showError(error.message);
-      if (error.channelId) await load();
-    } finally { submit.disabled = !setupReady; }
+      if (error.channelId) {
+        setupDialog.close();
+        input.value = "";
+        showError(error.message);
+        await load();
+      } else {
+        setupError.textContent = error.message;
+        setupError.hidden = false;
+      }
+    } finally {
+      setupNext.disabled = setupBack.disabled = setupCancel.disabled = false;
+      setupNext.textContent = "Start monitoring";
+    }
   });
   list.addEventListener('submit', async event => {
     const captionForm = event.target.closest('form[data-caption-video]');
@@ -462,6 +565,7 @@
         accountIds: [...autoForm.querySelectorAll('input[name=account]:checked')].map(input => input.value),
         visibility: autoForm.elements.visibility.value, intervalMinutes: Number(autoForm.elements.intervalMinutes.value),
         captionPreset: autoForm.elements.captionPreset.value,
+        autoFacecam: autoForm.elements.autoFacecam.checked,
         postingWindow: { start: autoForm.elements.postingStart.value, timeZone: autoForm.dataset.timeZone },
       }) });
       status.classList.remove('is-error'); status.textContent = 'Automatic posting settings saved.';
@@ -490,6 +594,7 @@
   });
   load();
   window.setInterval(() => {
+    if (notifications.open) loadNotifications();
     if (!captionJobsPending && !list.querySelector('details[open], .cf-select-trigger[aria-expanded=true]') && !list.contains(document.activeElement)) load();
   }, 30000);
 })();

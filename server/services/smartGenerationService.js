@@ -740,6 +740,7 @@ async function runSmartGeneration({
           endTime: secondsToTime(endSec),
           aspectRatio: aspectRatio || "9:16",
           dualView: dualView || null,
+          autoFacecam: payload.metadata?.creatorAutoFacecam === true,
           outputDir: workspace.clipsDir,
           jobId: generationJobId,
         });
@@ -889,6 +890,7 @@ async function runSmartGeneration({
           endTime: secondsToTime(endSec),
           aspectRatio: aspectRatio || "9:16",
           dualView: dualView || null,
+          autoFacecam: payload.metadata?.creatorAutoFacecam === true,
           outputDir: workspace.clipsDir,
           jobId: generationJobId,
         });

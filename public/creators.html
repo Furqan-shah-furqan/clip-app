@@ -6,14 +6,14 @@
     <meta name="description" content="Monitor YouTube creators and automatically queue clips from new uploads in ClipFlow Studio." />
     <title>Creator Monitor · ClipFlow Studio</title>
     <link rel="stylesheet" href="/customer.css" />
-    <link rel="stylesheet" href="/creator-monitor.css?v=avatar-motion" />
+    <link rel="stylesheet" href="/creator-monitor.css?v=creator-setup" />
     <link rel="stylesheet" href="/clipflow-input.css?v=20261125" />
     <link rel="stylesheet" href="/workspace-sidebar.css?v=design-2" />
     <script src="/customer.js" defer></script>
     <script src="/public-site.js" defer></script>
     <script src="/workspace-sidebar.js?v=design-2" defer></script>
     <script src="/captionPresets.js?v=layered-1" defer></script>
-    <script src="/creator-monitor.js?v=creator-live-1" defer></script>
+    <script src="/creator-monitor.js?v=creator-setup" defer></script>
   <link rel="stylesheet" href="/theme-system.css?v=paper-3"><link rel="stylesheet" href="/dropdowns.css?v=creator-live-1">
 <link rel="stylesheet" href="/ui-kit.css?v=creator-live-1">
 <script src="/dropdowns.js?v=creator-live-1" defer></script>
@@ -22,6 +22,38 @@
 <script src="/studio-motion.js?v=avatar-motion" defer></script>
 </head>
   <body class="customer-page creator-monitor-page">
+    <button type="button" id="creatorNotificationsToggle" class="workspace-sidebar-toggle" aria-label="Open notifications" aria-controls="creatorNotifications" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+    </button>
+    <dialog id="creatorNotifications" class="creator-notifications" aria-labelledby="creatorNotificationsTitle">
+      <div class="workspace-sidebar-head">
+        <h2 id="creatorNotificationsTitle">Notifications</h2>
+        <button class="workspace-sidebar-close" id="creatorNotificationsClose" type="button" aria-label="Close notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div id="creatorNotificationsFeed" aria-live="polite"></div>
+      <a href="/publish.html">View posting history</a>
+    </dialog>
+    <dialog id="creatorSetupDialog" class="creator-setup-dialog" aria-labelledby="creatorSetupTitle">
+      <form id="creatorSetupForm">
+        <p id="creatorSetupStep" class="creator-upload-meta"></p>
+        <h2 id="creatorSetupTitle" tabindex="-1"></h2>
+        <fieldset id="creatorSetupPresets">
+          <legend class="sr-only">Caption style</legend>
+        </fieldset>
+        <div id="creatorSetupFacecam" hidden>
+          <label class="creator-setup-check"><input type="checkbox" name="autoFacecam" checked /> Auto-detect facecam</label>
+          <p>ClipFlow adds a small inset when it finds a steady facecam in a corner. Clips without a detected facecam use the regular crop.</p>
+        </div>
+        <p id="creatorSetupError" class="creator-setup-error" role="alert" hidden></p>
+        <div class="creator-setup-actions">
+          <button type="button" id="creatorSetupCancel">Cancel</button>
+          <button type="button" id="creatorSetupBack">Back</button>
+          <button type="submit" class="creator-primary" id="creatorSetupNext">Continue</button>
+        </div>
+      </form>
+    </dialog>
 <main id="main" class="creator-main">
 
 
@@ -46,7 +78,7 @@
               <span class="cf-search-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.2 4.2"/></svg></span>
             </div>
           </div>
-          <div class="creator-add-actions"><label class="creator-live-option"><input type="checkbox" id="creatorLiveEnabled" /> Clip live streams</label><button class="creator-primary" id="addCreatorButton" type="submit">Start monitoring</button></div>
+          <div class="creator-add-actions"><label class="creator-live-option"><input type="checkbox" id="creatorLiveEnabled" /> Clip live streams</label><button class="creator-primary" id="addCreatorButton" type="submit">Continue</button></div>
         </form>
 
         <p class="creator-form-note">Channel links, @handles, and public video links work. Existing videos are skipped; only new uploads start clipping.</p>

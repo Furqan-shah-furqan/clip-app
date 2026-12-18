@@ -113,6 +113,19 @@ test('automatic posting rejects other customers accounts, unsupported visibility
   await assert.rejects(h.api.saveAutoPostSettings('other', 'creator', input), error => error.status === 404);
 });
 
+test('creator clip preferences validate and survive posting settings changes', async () => {
+  const h = harness();
+  const preferences = h.api.creatorClipPreferences({ captionPreset: 'ruby-script', autoFacecam: true });
+  assert.equal(preferences.captionPreset, 'ruby-script');
+  assert.equal(preferences.autoFacecam, true);
+  assert.throws(() => h.api.creatorClipPreferences({ autoFacecam: 'true' }), /auto-detect facecams/);
+  assert.throws(() => h.api.creatorClipPreferences({ captionPreset: 'unknown' }), /valid caption preset/);
+  h.channel.autoPostSettings = preferences;
+  await h.api.saveAutoPostSettings('owner', 'creator', { enabled: true, accountIds: ['youtube'], visibility: 'private', intervalMinutes: 60 });
+  assert.equal(h.channel.autoPostSettings.captionPreset, 'ruby-script');
+  assert.equal(h.channel.autoPostSettings.autoFacecam, true);
+});
+
 test('disabling automation cancels waiting posts and new settings do not backfill old jobs', async () => {
   const h = harness(); await h.api.queueCreatorAutoPosts(h.job.id);
   await h.api.saveAutoPostSettings('owner', 'creator', { enabled: false });

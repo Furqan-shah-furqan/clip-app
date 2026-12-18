@@ -11,6 +11,14 @@ const invalid = message => Object.assign(new Error(message), { status: 400 });
 const setupError = message => Object.assign(new Error(message), { code: 'CREATOR_POST_SETUP' });
 const quarterHourMs = 15 * 60000;
 
+function creatorClipPreferences(input, defaults = {}) {
+  const captionPreset = input.captionPreset ?? defaults.captionPreset ?? 'random';
+  if (captionPreset !== 'random' && !getPresetById(captionPreset)) throw invalid('Choose a valid caption preset.');
+  const autoFacecam = input.autoFacecam ?? defaults.autoFacecam ?? false;
+  if (typeof autoFacecam !== 'boolean') throw invalid('Choose whether to auto-detect facecams.');
+  return { captionPreset, autoFacecam };
+}
+
 function postingWindow(input) {
   if (!input) return null;
   if (typeof input.start !== 'string' || !/^([01]\d|2[0-3]):(00|15|30|45)$/.test(input.start)
@@ -44,13 +52,12 @@ async function saveAutoPostSettings(userId, channelId, input) {
     if (owner.deletionRequestedAt) throw invalid('Account deletion is in progress.');
     const channel = await tx.creatorChannel.findFirst({ where: { id: channelId, userId, deletedAt: null } });
     if (!channel) throw Object.assign(new Error('Creator not found.'), { status: 404 });
-    const captionPreset = input.captionPreset ?? channel.autoPostSettings?.captionPreset ?? 'random';
-    if (captionPreset !== 'random' && !getPresetById(captionPreset)) throw invalid('Choose a valid caption preset.');
+    const preferences = creatorClipPreferences(input, channel.autoPostSettings || {});
     const window = input.postingWindow === undefined ? channel.autoPostSettings?.postingWindow ?? null : postingWindow(input.postingWindow);
     if (!input.enabled) {
       await tx.scheduledPost.updateMany({ where: { creatorChannelId: channelId, status: { in: PENDING } }, data: { status: 'CANCELLED' } });
       return tx.creatorChannel.update({ where: { id: channelId }, data: { autoPostEnabled: false, autoPostError: null,
-        autoPostSettings: { ...(channel.autoPostSettings || {}), captionPreset, postingWindow: window } } });
+        autoPostSettings: { ...(channel.autoPostSettings || {}), ...preferences, postingWindow: window } } });
     }
     const accountIds = input.accountIds;
     if (!Array.isArray(accountIds) || !accountIds.length || accountIds.length > 10 || accountIds.some(id => typeof id !== 'string') || new Set(accountIds).size !== accountIds.length) {
@@ -63,7 +70,7 @@ async function saveAutoPostSettings(userId, channelId, input) {
     // New settings apply only to future generation jobs; existing queued posts are cancelled.
     await tx.scheduledPost.updateMany({ where: { creatorChannelId: channelId, status: { in: PENDING } }, data: { status: 'CANCELLED' } });
     return tx.creatorChannel.update({ where: { id: channelId }, data: { autoPostEnabled: true, autoPostError: null,
-      autoPostSettings: { accountIds, visibility: input.visibility, intervalMinutes: input.intervalMinutes, captionPreset, postingWindow: window, enabledAt: new Date().toISOString() } } });
+      autoPostSettings: { accountIds, visibility: input.visibility, intervalMinutes: input.intervalMinutes, ...preferences, postingWindow: window, enabledAt: new Date().toISOString() } } });
   }, { maxWait: 10000, timeout: 20000 });
 }
 
@@ -165,4 +172,4 @@ async function reconcileAutoPosts(channel) {
   }
 }
 
-module.exports = { saveAutoPostSettings, queueCreatorAutoPosts, reconcileAutoPosts, nextPostingTime };
+module.exports = { creatorClipPreferences, saveAutoPostSettings, queueCreatorAutoPosts, reconcileAutoPosts, nextPostingTime };

@@ -5,7 +5,7 @@ const prisma = require("../lib/prisma");
 const customerAuth = require("../middleware/customerAuth");
 const { addGenerationJob } = require("../queue/generationQueue");
 const { handleLiveVideo, checkLiveChannel, queueLiveCapture, isBlockedLiveJob } = require("../services/creatorLiveService");
-const { saveAutoPostSettings, reconcileAutoPosts, queueCreatorAutoPosts } = require("../services/creatorAutoPostService");
+const { creatorClipPreferences, saveAutoPostSettings, reconcileAutoPosts, queueCreatorAutoPosts } = require("../services/creatorAutoPostService");
 const { captionCreatorClip } = require("../services/creatorCaptionService");
 const { createCaptionJobQueue } = require("../services/captionJobService");
 const { getPresetById } = require("../../public/captionPresets");
@@ -284,7 +284,8 @@ async function queueTrackedUpload(channel, tracked, {duration = 0, retry = false
         clipLengthSec:45,minDurationSec:25,maxDurationSec:90,aspectRatio:"9:16",dualView:null,
         videoDurationSec:duration,
         metadata:{title:current.title,duration,creatorChannelId:channel.id,creatorVideoId:current.id,
-          creatorCaptionPreset:channel.autoPostSettings?.captionPreset || "random",
+          creatorCaptionPreset:currentChannel.autoPostSettings?.captionPreset || "random",
+          creatorAutoFacecam:currentChannel.autoPostSettings?.autoFacecam === true,
           ...(testMode ? {creatorTestMode:true,testVideoId:current.videoId,testChannelId:channel.channelId} : {})}},
     }});
     await tx.creatorVideo.update({where:{id:current.id},data:{generationJobId:created.id,status:"QUEUEING",errorMessage:null}});
@@ -459,9 +460,40 @@ router.get("/", apiHandler(async (req, res) => {
   res.set("Cache-Control", "no-store").json({ channels: await listChannels(req.user.id), setupIssues: setupIssues() });
 }));
 
+router.get("/notifications", apiHandler(async (req, res) => {
+  let dateKey;
+  try {
+    dateKey = new Intl.DateTimeFormat("sv-SE", { timeZone: req.query.timeZone || "UTC", year: "numeric", month: "2-digit", day: "2-digit" });
+  } catch {
+    throw routeError(400, "Choose a valid time zone.");
+  }
+  const now = new Date();
+  const today = dateKey.format(now);
+  const firstDay = new Date(`${today}T00:00:00Z`);
+  firstDay.setUTCDate(firstDay.getUTCDate() - 6);
+  const firstKey = firstDay.toISOString().slice(0, 10);
+  const posts = await prisma.scheduledPost.findMany({
+    where: { userId: req.user.id, status: "PUBLISHED", platform: { in: ["YOUTUBE", "INSTAGRAM"] },
+      publishedAt: { gte: new Date(+firstDay - 86400000), lte: now } },
+    select: { platform: true, publishedAt: true },
+    orderBy: { publishedAt: "desc" },
+  });
+  const totals = new Map();
+  for (const { platform, publishedAt } of posts) {
+    const day = dateKey.format(publishedAt);
+    if (day < firstKey) continue;
+    const key = `${day}:${platform}`;
+    const summary = totals.get(key) || { day, platform, count: 0, today: day === today };
+    summary.count++;
+    totals.set(key, summary);
+  }
+  res.set("Cache-Control", "no-store").json({ notifications: [...totals.values()] });
+}));
+
 router.post("/", apiHandler(async (req, res) => {
   if (!requireOwner(req, res)) return;
   if (!customerAuth.enabled()) throw routeError(503, "Enable ClipFlow customer accounts before monitoring creator channels.");
+  const preferences = creatorClipPreferences(req.body || {});
   const resolved = await resolveChannel(req.body?.url);
   const count = await prisma.creatorChannel.count({ where: { userId: req.user.id, deletedAt: null } });
   if (count >= 20) throw routeError(400, "You can monitor up to 20 channels in one ClipFlow account.");
@@ -474,7 +506,7 @@ router.post("/", apiHandler(async (req, res) => {
     uploadsPlaylistId: resolved.uploadsPlaylistId,
     active: true,
     liveClippingEnabled: req.body.liveClippingEnabled === true,
-    autoPostEnabled: false, autoPostSettings: null, autoPostError: null,
+    autoPostEnabled: false, autoPostSettings: preferences, autoPostError: null,
     subscriptionStatus: "PENDING",
     subscriptionExpiresAt: null,
     lastSubscriptionRequestAt: null,
