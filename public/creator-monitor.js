@@ -15,6 +15,9 @@
   const setupDialog = document.getElementById("creatorSetupDialog");
   const setupForm = document.getElementById("creatorSetupForm");
   const setupPresets = document.getElementById("creatorSetupPresets");
+  const presetTrack = document.getElementById("creatorPresetTrack");
+  const presetsPrevious = document.getElementById("creatorPresetsPrevious");
+  const presetsNext = document.getElementById("creatorPresetsNext");
   const setupFacecam = document.getElementById("creatorSetupFacecam");
   const setupTitle = document.getElementById("creatorSetupTitle");
   const setupStep = document.getElementById("creatorSetupStep");
@@ -25,6 +28,7 @@
   const notifications = document.getElementById("creatorNotifications");
   const notificationsFeed = document.getElementById("creatorNotificationsFeed");
   const notificationsToggle = document.getElementById("creatorNotificationsToggle");
+  const notificationCount = document.getElementById("creatorNotificationCount");
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   let channels = [];
   let accounts = [];
@@ -78,14 +82,56 @@
     option.name = "captionPreset";
     option.value = id;
     option.defaultChecked = id === "random";
-    label.append(option, document.createTextNode(name));
-    setupPresets.append(label);
+    const preset = window.getPresetById(id);
+    const preview = make("span", "creator-preset-preview");
+    preview.setAttribute("aria-hidden", "true");
+    const sample = make("span", "creator-preset-sample");
+    if (preset) {
+      const style = preset.style;
+      sample.style.setProperty("--sample-font", style.fontFamily);
+      sample.style.setProperty("--sample-weight", style.fontWeight);
+      sample.style.setProperty("--sample-case", style.textTransform);
+      sample.style.setProperty("--sample-accent", style.highlightColor);
+      sample.style.setProperty("--sample-hero-font", style.heroFontFamily);
+      sample.append(document.createTextNode("Make "), make("strong", "", "it"), document.createTextNode(" count"));
+    } else {
+      sample.append(document.createTextNode("Mix it "), make("strong", "", "up"));
+    }
+    preview.append(sample);
+    label.append(option, preview, make("span", "creator-preset-name", name));
+    presetTrack.append(label);
   }
+  const syncPresetArrows = () => {
+    const limit = presetTrack.scrollWidth - presetTrack.clientWidth;
+    presetsPrevious.hidden = limit <= 8 || presetTrack.scrollLeft < 2;
+    presetsNext.hidden = limit <= 8 || presetTrack.scrollLeft >= limit - 2;
+  };
+  const scrollPresets = direction => {
+    const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    presetTrack.scrollBy({ left: direction * (presetTrack.firstElementChild.offsetWidth + 10), behavior });
+  };
+  presetsPrevious.addEventListener("click", () => scrollPresets(-1));
+  presetsNext.addEventListener("click", () => scrollPresets(1));
+  presetTrack.addEventListener("scroll", syncPresetArrows, { passive: true });
+  new ResizeObserver(syncPresetArrows).observe(presetTrack);
+  presetTrack.addEventListener("focusin", event => {
+    event.target.closest("label")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
+  let notificationsRequest;
   const loadNotifications = async () => {
+    if (notificationsRequest) return notificationsRequest;
+    notificationsRequest = refreshNotifications();
+    try { await notificationsRequest; }
+    finally { notificationsRequest = null; }
+  };
+  async function refreshNotifications() {
     try {
       const data = await request(`/api/creators/notifications?timeZone=${encodeURIComponent(timeZone)}`);
       const feed = make("ul", "creator-activity-list");
       const notices = data.notifications || [];
+      notificationCount.hidden = notices.length === 0;
+      notificationCount.textContent = String(notices.length);
+      notificationsToggle.setAttribute("aria-label", notices.length ? `Open notifications (${notices.length})` : "Open notifications");
       for (const notice of notices) {
         const date = new Date(`${notice.day}T12:00:00Z`);
         const when = notice.today ? "today" : `on ${date.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" })}`;
@@ -97,7 +143,7 @@
     } catch (error) {
       notificationsFeed.textContent = error.message;
     }
-  };
+  }
   notificationsToggle.addEventListener("click", () => {
     notificationsToggle.setAttribute("aria-expanded", "true");
     notificationsFeed.textContent = "Loading notifications…";
@@ -204,14 +250,7 @@
         player.preload = "metadata";
         player.playsInline = true;
         player.setAttribute("aria-label", `Preview ${clip.title || `clip ${index + 1}`}`);
-        const title = make("span", "creator-generated-title", clip.title || `Clip ${index + 1}`);
-        const download = make("a", "creator-generated-download", "Download");
-        download.href = clip.downloadUrl;
-        download.download = "";
-        download.rel = "noopener noreferrer";
-        card.append(player, title);
-        if (clip.captionPreset) card.append(make("span", "creator-upload-meta", window.getPresetById(clip.captionPreset)?.name));
-        card.append(download);
+        card.append(player);
         output.append(card);
       }
       row.append(output);
@@ -460,6 +499,7 @@
   };
   const showError = message => { status.textContent = message; status.classList.add("is-error"); };
   const showSetupStep = facecam => {
+    setupDialog.dataset.step = facecam ? "facecam" : "captions";
     setupPresets.hidden = facecam;
     setupFacecam.hidden = !facecam;
     setupStep.textContent = facecam ? "Step 3 of 3" : "Step 2 of 3";
@@ -472,6 +512,7 @@
     event.preventDefault();
     if (submit.disabled) return;
     setupForm.reset();
+    presetTrack.scrollLeft = 0;
     showSetupStep(false);
     setupDialog.showModal();
     setupTitle.focus();
@@ -593,8 +634,9 @@
     } catch (error) { showError(error.message); button.disabled = false; }
   });
   load();
+  loadNotifications();
   window.setInterval(() => {
-    if (notifications.open) loadNotifications();
+    if (!document.hidden) loadNotifications();
     if (!captionJobsPending && !list.querySelector('details[open], .cf-select-trigger[aria-expanded=true]') && !list.contains(document.activeElement)) load();
   }, 30000);
 })();

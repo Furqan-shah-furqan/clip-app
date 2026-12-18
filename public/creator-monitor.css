@@ -84,12 +84,26 @@
 .creator-upload-status { color: var(--customer-muted); font-size: var(--length-11px); text-align: right; white-space: nowrap; }
 .creator-upload-status[data-status="COMPLETED"] { color:var(--cf-ink); }
 .creator-upload-status[data-status="FAILED"] { color:var(--cf-ink); }
-.creator-generated-clips { display: flex; gap: 10px; min-width: 0; overflow-x: auto; }
-.creator-generated-clip { display: grid; flex: 0 0 max(110px, calc((100% - 20px) / 3)); min-width: 0; gap: var(--length-7px); align-content: start; }
-.creator-generated-preview { display: block; width: 100%; aspect-ratio: 9 / 16; border: var(--length-1px) solid color-mix(in srgb, var(--customer-text, var(--palette-cream)) var(--length-10percent), transparent); border-radius: var(--length-16px); background: var(--palette-ink); object-fit: contain; }
-.creator-generated-title { overflow: hidden; color: var(--customer-text); font-size: var(--length-11px); text-overflow: ellipsis; white-space: nowrap; }
-.creator-generated-download { justify-self: start; color:var(--cf-ink); font-size: var(--length-11px); text-decoration: none; }@media (hover: hover) and (pointer: fine) {
-.creator-generated-download:hover { text-decoration: underline; }}
+.creator-generated-clips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; min-width: 0; }
+.creator-generated-clip {
+  --ui-preview-width: 100%;
+  --ui-preview-height: auto;
+  flex: 0 1 max(110px, calc((100% - 20px) / 3));
+  min-width: 0;
+  max-width: 100%;
+}
+.creator-generated-clip .ui-preview-frame { aspect-ratio: 9 / 18; }
+:root body.creator-monitor-page .creator-generated-clip .creator-generated-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: 9 / 18;
+  border: 0;
+  border-radius: var(--length-16px);
+  background: var(--palette-ink);
+  object-fit: contain;
+}
 .creator-action:focus-visible, .creator-primary:focus-visible, .creator-topbar-actions :focus-visible, .creator-home-link:focus-visible, .creator-form input:not(.cf-search-input):focus-visible { outline: var(--length-2px) solid var(--palette-amber) !important; outline-offset: var(--length-3px); }
 .creator-scope-note { margin: var(--length-14px) var(--length-2px) 0; color: var(--customer-muted); font-size: var(--length-10px); line-height: 1.45; }
 .creator-monitor-page .sr-only { position: absolute; width: var(--length-1px); height: var(--length-1px); padding: 0; margin: var(--length-negative-1px); overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -316,6 +330,25 @@ html:not(.theme-dark) .creator-brand-mark { background: var(--palette-ink); colo
 :root body.creator-monitor-page #creatorNotificationsToggle {
   left: auto;
   right: var(--ui-space-4);
+  overflow: visible;
+}
+:root body.creator-monitor-page #creatorNotificationsToggle .creator-notification-count {
+  position: absolute;
+  z-index: 2;
+  top: -4px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--cf-bg);
+  background: #cc2040;
+  color: #fff !important;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
 }
 .creator-setup-dialog,
 .creator-notifications {
@@ -329,12 +362,119 @@ html:not(.theme-dark) .creator-brand-mark { background: var(--palette-ink); colo
 .creator-setup-dialog::backdrop,
 .creator-notifications::backdrop { background: rgb(0 0 0 / 45%); }
 .creator-setup-dialog { width: min(460px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); }
+.creator-setup-dialog[data-step="captions"] {
+  width: 70vw;
+  height: 50dvh;
+  padding: clamp(12px, 2vw, 28px);
+  scrollbar-width: none;
+}
+.creator-setup-dialog[data-step="captions"] form {
+  grid-template-rows: auto auto minmax(min-content, 1fr) auto;
+  min-height: 100%;
+}
 .creator-setup-dialog :is(h2, p), .creator-notifications h2 { margin: 0; }
 .creator-setup-dialog h2 { font-size: 20px; }
-.creator-setup-dialog form, #creatorSetupPresets, #creatorSetupFacecam { display: grid; gap: 12px; }
-#creatorSetupPresets { border: 0; min-width: 0; padding: 0; margin: 0; gap: 6px; }
+.creator-setup-dialog form, #creatorSetupFacecam { display: grid; gap: 12px; }
+#creatorSetupPresets {
+  position: relative;
+  align-self: center;
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
 #creatorSetupPresets[hidden], #creatorSetupFacecam[hidden] { display: none; }
-.creator-setup-preset, .creator-setup-check {
+.creator-preset-track {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(116px, 1fr));
+  gap: 10px;
+  padding: 3px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.creator-setup-dialog .creator-setup-preset {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+:root body.creator-monitor-page .creator-setup-preset input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  clip-path: inset(50%);
+}
+.creator-preset-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.42;
+  padding: 12px 8px;
+  border: 2px solid transparent;
+  border-radius: 15px;
+  background: var(--cf-raised);
+  text-align: center;
+}
+.creator-preset-sample {
+  color: var(--cf-ink);
+  font-family: var(--sample-font, var(--ui-font)), system-ui, sans-serif;
+  font-size: clamp(14px, 1.7vw, 24px);
+  font-weight: var(--sample-weight, 700);
+  line-height: 1.08;
+  text-transform: var(--sample-case, none);
+  overflow-wrap: anywhere;
+}
+.creator-preset-sample strong {
+  color: var(--sample-accent, var(--ui-accent));
+  font-family: var(--sample-hero-font, var(--ui-font)), system-ui, sans-serif;
+}
+body[data-cf-theme="light"] .creator-preset-sample strong {
+  color: color-mix(in srgb, var(--sample-accent, var(--ui-accent)) 38%, var(--cf-ink));
+}
+.creator-preset-name { color: var(--cf-muted); font-size: 12px; text-align: center; }
+.creator-setup-preset:has(:checked) .creator-preset-preview { border-color: var(--ui-accent); }
+.creator-setup-preset:has(:checked) .creator-preset-preview::after {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 6px;
+  height: 10px;
+  border: solid var(--ui-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.creator-setup-preset:has(:checked) .creator-preset-name { color: var(--cf-ink); }
+.creator-setup-preset:has(:focus-visible) .creator-preset-preview { outline: 2px solid var(--ui-link); outline-offset: 1px; }
+@media (hover: hover) and (pointer: fine) {
+  .creator-setup-preset:hover .creator-preset-preview { background: color-mix(in srgb, var(--cf-raised) 80%, var(--ui-accent)); }
+}
+:root body.creator-monitor-page .creator-preset-nav {
+  position: absolute;
+  top: min(48%, 55px);
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0;
+  border-radius: 50% !important;
+  background: var(--cf-ink);
+  color: var(--cf-surface);
+}
+.creator-preset-nav svg { width: 17px; height: 17px; }
+#creatorPresetsPrevious { left: 0; }
+#creatorPresetsNext { right: 0; }
+.creator-setup-check {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -343,9 +483,14 @@ html:not(.theme-dark) .creator-brand-mark { background: var(--palette-ink); colo
   border-radius: var(--ui-control-radius);
   cursor: pointer;
 }
-.creator-setup-preset:has(:checked) { background: var(--ui-accent-soft); }
-.creator-setup-preset input { margin: 0; accent-color: var(--ui-accent); }
 .creator-setup-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.creator-setup-actions .creator-primary { width: auto; }
+@media (max-width: 540px), (max-height: 480px) {
+  .creator-setup-dialog[data-step="captions"] form { gap: 7px; }
+  .creator-setup-dialog[data-step="captions"] h2 { font-size: 17px; }
+  .creator-setup-dialog[data-step="captions"] .creator-setup-actions { gap: 5px; }
+  .creator-setup-dialog[data-step="captions"] .creator-setup-actions button { padding-inline: 8px; font-size: 12px; }
+}
 .creator-setup-error { color: var(--cf-ink); }
 .creator-notifications {
   position: fixed;

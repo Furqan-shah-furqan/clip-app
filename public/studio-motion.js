@@ -96,7 +96,7 @@
       }
     }
     for (const label of action.children) {
-      if (!label.matches('span, svg, strong, small, img') || label.matches('.ui-hover-sweep, .ui-ripple-clip, [hidden]')) continue;
+      if (!label.matches('span, svg, strong, small, img') || label.matches('.ui-hover-sweep, .ui-ripple-clip, .creator-notification-count, [hidden]')) continue;
       label.animate([
         {translate: '0 0', clipPath: 'inset(0 0 0 0)'},
         {translate: '0 80%', clipPath: 'inset(0 0 80% 0)', offset: .5},
