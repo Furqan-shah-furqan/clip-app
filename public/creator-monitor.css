@@ -198,14 +198,18 @@ html:not(.theme-dark) .creator-brand-mark { background: var(--palette-ink); colo
   border-radius: 50% !important;
   background: var(--cf-raised);
   position: relative;
-  overflow: hidden;
 }
 .creator-pick :is(.creator-pick-photo,.creator-pick-fallback) { grid-area: 1 / 1; }
 .creator-pick-photo { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; }
 .creator-pick-fallback { font-size: 23px; font-weight: 700; }
-:root body.creator-monitor-page .creator-picker .creator-pick[aria-current="true"] {
-  outline: 2px solid var(--ui-accent);
-  outline-offset: 2px;
+.creator-pick[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(from 70deg, #ad793c, #ffce45 9%, #fa8c1a 15%, #ad793c 27% 49%, #ffe06a 59%, #f79b26 66%, #ad793c 78%);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), black calc(100% - 1.5px));
+  pointer-events: none;
 }
 .creator-pick[data-live]::after {
   content: "";
@@ -220,13 +224,16 @@ html:not(.theme-dark) .creator-brand-mark { background: var(--palette-ink); colo
 }
 .creator-pick[data-live="blocked"]::after { background: var(--ui-accent); }
 @media (prefers-reduced-motion: no-preference) {
-  .creator-picker .creator-pick[aria-current="true"] { animation: creator-avatar-glow 3s ease-in-out infinite; }
+  .creator-pick[aria-current="true"]::before { animation: creator-avatar-ring 6s linear infinite; }
 }
-@keyframes creator-avatar-glow {
-  0%, 100% { outline-color: color-mix(in srgb, var(--ui-accent) 65%, var(--cf-raised)); }
-  50% { outline-color: var(--ui-accent); }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .creator-pick :is(.creator-pick-photo,.creator-pick-fallback) { transition: scale 180ms ease-out; }
+  .creator-pick:hover :is(.creator-pick-photo,.creator-pick-fallback) { scale: 1.04; }
 }
-.creator-picker .creator-pick:focus-visible { outline: 2px solid var(--cf-ink); outline-offset: 2px; }
+@keyframes creator-avatar-ring {
+  to { transform: rotate(1turn); }
+}
+.creator-picker .creator-pick:focus-visible { outline: 2px solid var(--cf-ink); outline-offset: 6px; }
 .creator-list { min-width: 0; }
 .creator-channel-head:has(.creator-avatar[hidden]) .creator-channel-title { grid-column: 1 / 3; }
 .creator-list > .creator-empty {
