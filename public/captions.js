@@ -4020,7 +4020,7 @@ function goBack() {
     console.warn("Could not stop caption sync:", e);
   }
 
-  window.location.assign("/");
+  window.clipflowGoBack("/");
 }
 window.goBack = goBack;
 

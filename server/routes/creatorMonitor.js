@@ -18,24 +18,35 @@ const router = express.Router();
 let renewalTimer;
 let uploadPollTimer;
 let uploadPollRunning = false;
+const captionableStatuses = ["COMPLETED", "FAILED", "CANCELLED"];
 const captionJobs = createCaptionJobQueue({
   getKey: () => crypto.randomUUID(),
   run: async ({ userId, channelId, generationJobId, preference }) => {
     await getOwnedChannel(userId, channelId);
-    const generation = await prisma.generationJob.findFirst({ where: { id: generationJobId, userId, status: "COMPLETED" } });
-    if (!generation) throw new Error("The original generation is unavailable.");
-    const clips = [];
-    for (const [index, clip] of generation.resultJson.clips.entries()) {
-      clips.push(await captionCreatorClip(clip, { userId, jobId: generationJobId, index, preference }));
-    }
-    await getOwnedChannel(userId, channelId);
-    await prisma.generationJob.update({
-      where: { id: generationJobId },
-      data: { resultJson: { ...generation.resultJson, clips, creatorCaptionPreset: preference }, autoPostProcessedAt: null },
+    const generation = await prisma.generationJob.findFirst({
+      where: { id: generationJobId, userId, status: { in: captionableStatuses } },
     });
+    if (!generation?.resultJson?.clips?.length) throw new Error("The original generation is unavailable.");
+    const resultJson = { ...generation.resultJson, creatorCaptionPreset: preference };
+    let failed = 0;
+    for (const [index, clip] of resultJson.clips.entries()) {
+      try {
+        resultJson.clips[index] = await captionCreatorClip(clip, { userId, jobId: generationJobId, index, preference });
+      } catch (error) {
+        failed++;
+        clip.captionError = "Captions could not be added to this clip.";
+        console.warn("[CreatorMonitor] Clip caption failed:", error.message);
+      }
+      const saved = await prisma.generationJob.updateMany({
+        where: { id: generationJobId, userId, status: { in: captionableStatuses } },
+        data: { resultJson, ...(generation.status === "COMPLETED" ? { autoPostProcessedAt: null } : {}) },
+      });
+      if (!saved.count) throw new Error("The original generation is unavailable.");
+    }
     await queueCreatorAutoPosts(generationJobId).catch(error => {
       console.warn("[CreatorMonitor] Captioned clip posting will be retried:", error.code || "AUTO_POST_FAILED");
     });
+    return { captioned: resultJson.clips.length - failed, failed };
   },
 });
 const captionJobsByGeneration = new Map();
@@ -280,7 +291,7 @@ async function queueTrackedUpload(channel, tracked, {duration = 0, retry = false
       userId:channel.userId, status:"QUEUED", progress:0,
       stage:"New creator upload detected; waiting for generation worker...",
       sourceType:"youtube", sourceUrl:current.videoUrl,
-      requestJson:{sourceType:"youtube",sourceUrl:current.videoUrl,maxClips:testMode ? 1 : 3,minScore:40,
+      requestJson:{sourceType:"youtube",sourceUrl:current.videoUrl,maxClips:testMode ? 1 : 8,minScore:40,
         clipLengthSec:45,minDurationSec:25,maxDurationSec:90,aspectRatio:"9:16",dualView:null,
         videoDurationSec:duration,
         metadata:{title:current.title,duration,creatorChannelId:channel.id,creatorVideoId:current.id,
@@ -441,7 +452,7 @@ async function listChannels(userId) {
         generationJob: job ? {
           id: job.id, status: job.status, progress: job.progress,
           stage: job.stage, errorMessage: job.errorMessage, clips, accessBlocked: isBlockedLiveJob(job),
-          captionPreset: job.resultJson?.creatorCaptionPreset || null,
+          captionPreset: job.resultJson?.creatorCaptionPreset || channel.autoPostSettings?.captionPreset || null,
         } : null,
       };
     }),
@@ -626,6 +637,7 @@ router.post("/:id/videos/:videoId/retry", apiHandler(async (req, res) => {
     throw routeError(409, "This upload does not have a failed generation job to retry.");
   }
   if (!channel.active) throw routeError(409,"Resume monitoring this creator before retrying clips.");
+  if (captionJobsByGeneration.has(video.generationJobId)) throw routeError(409, "Wait for captions to finish before retrying clip generation.");
   const queued = await queueTrackedUpload(channel,video,{retry:true});
   if (!queued) throw routeError(503,"The generation queue is unavailable. ClipFlow will retry delivery automatically.");
   res.json({ success: true });
@@ -636,9 +648,10 @@ router.post("/:id/videos/:videoId/captions", apiHandler(async (req, res) => {
   const channel = await getOwnedChannel(userId, req.params.id);
   const preference = req.body?.preset;
   if (preference !== "random" && !getPresetById(preference)) throw routeError(400, "Choose a caption preset.");
-  const video = await prisma.creatorVideo.findFirst({ where: { creatorChannelId: channel.id, id: req.params.videoId } });
+  const where = { creatorChannelId: channel.id, id: req.params.videoId };
+  const video = await prisma.creatorVideo.findFirst({ where }) || await prisma.creatorLiveCapture.findFirst({ where });
   const generation = video?.generationJobId && await prisma.generationJob.findFirst({
-    where: { id: video.generationJobId, userId, status: "COMPLETED" },
+    where: { id: video.generationJobId, userId, status: { in: captionableStatuses } },
   });
   if (!generation?.resultJson?.clips?.length) throw routeError(409, "Wait until clips are ready to choose a preset.");
   if (captionJobsByGeneration.has(generation.id)) throw routeError(409, "Captions are already being rendered for this video.");
@@ -659,8 +672,8 @@ router.get("/:id/caption-jobs/:jobId", apiHandler(async (req, res) => {
   const channel = await getOwnedChannel(req.user.id, req.params.id);
   const job = captionJobs.get(req.params.jobId);
   if (job?.owner !== req.user.id || job.channelId !== channel.id) throw routeError(404, "That caption job was not found.");
-  const error = job.status === "failed" ? "Could not render all captions. Check that the clips are still available and contain speech." : null;
-  res.set("Cache-Control", "no-store").json({ status: job.status, error });
+  const error = job.status === "failed" ? "Caption processing stopped. Check the clips and try again." : null;
+  res.set("Cache-Control", "no-store").json({ status: job.status, error, ...job.result });
 }));
 
 async function verifyWebhook(req, res) {

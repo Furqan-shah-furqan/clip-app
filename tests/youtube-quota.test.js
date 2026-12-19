@@ -91,7 +91,7 @@ test('unavailable trim provider falls back to one downloaded source without chan
   } finally { session.dispose(); }
 });
 
-test('creator generation caps long uploads at three clips and can use duration without a transcript', async () => {
+test('creator generation can render eight clips from a long upload and can use duration without a transcript', async () => {
   for (const mode of ["transcript", "no-transcript", "blocked-source"]) {
     const missingTranscript = mode !== "transcript";
     let renderAttempts = 0;
@@ -125,29 +125,30 @@ test('creator generation caps long uploads at three clips and can use duration w
     });
     vm.runInContext(`
       getYouTubeSmartTranscript = async () => [];
-      getLocalSmartTranscript = async (inputPath) => inputPath.includes("clip-00-14-45")
+      getLocalSmartTranscript = async (inputPath) => inputPath.includes("clip-00-06-25")
         ? []
-        : [{ text: "We were driving home. I can't believe the car landed there!" }];
+        : [{ start: 0, end: 3, text: "We were driving home. I can't believe the car landed there!" }];
     `, h);
     try {
       const result = await h.module.exports.runSmartGeneration({ generationJobId: 'creator', payload: {
-        sourceType: 'youtube', sourceUrl, maxClips: 3, videoDurationSec: 3600,
+        sourceType: 'youtube', sourceUrl, maxClips: 8, videoDurationSec: 3600,
         metadata: { creatorVideoId: 'upload', duration: 3600 },
       } });
       if (mode === "blocked-source") {
         assert.equal(result.needsUpload, true);
         assert.match(result.message, /standard duration limit/);
         assert.equal(renderAttempts, 1);
-        assert.equal(result.suggestions.length, 3);
+        assert.equal(result.suggestions.length, 8);
         continue;
       }
       assert.equal(result.success, true);
-      assert.equal(result.clips.length, 3);
+      assert.equal(result.clips.length, 8);
       if (missingTranscript) {
         assert.ok(result.suggestions.every(s => s.reason === 'time-based fallback'));
-        assert.equal(result.clips[0].title, 'Moment at 00:14:45');
+        assert.equal(result.clips[0].title, 'Moment at 00:06:25');
         assert.equal(result.clips[1].title, "I can't believe the car landed there!");
         assert.equal(result.clips[1].hook, result.clips[1].title);
+        assert.equal(result.clips[1].captions[0].text, "We were driving home. I can't believe the car landed there!");
       }
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }

@@ -42,7 +42,7 @@ function groupCaptionWords(segments, wordsPerRow) {
 async function captionCreatorClip(clip, { userId, jobId, index, preference }) {
   const preset = selectPreset(preference, jobId, index);
   if (!preset) throw new Error("Choose one of ClipFlow’s caption presets.");
-  if (clip.captionPreset === preset.id && clip.captionedFileName) return clip;
+  if (clip.captionPreset === preset.id && clip.captionedFileName) return { ...clip, captionError: null };
   if (!isConfigured()) throw new Error("Private clip storage is unavailable.");
 
   const raw = clip.captionSource || {
@@ -83,7 +83,9 @@ async function captionCreatorClip(clip, { userId, jobId, index, preference }) {
     }
     const rows = groupCaptionWords(segments, parseInt(style.wordsInRow, 10) || 3);
     if (!rows.length) throw new Error("No speech transcript was available. The clip was held from automatic posting.");
-    output = await burnSubtitles({ inputPath, segments: rows, style });
+    // Preserve the transcript even when the render or upload has to be retried.
+    clip.captions = segments;
+    output = await burnSubtitles({ inputPath, segments: rows, style, creatorExport: true });
     await uploadClip(userId, output.outputPath);
     return {
       ...clip,

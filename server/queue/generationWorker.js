@@ -87,8 +87,6 @@ async function initWorker() {
   }
 }
 
-initWorker();
-
 const generationWorker = new Worker(
   GENERATION_QUEUE_NAME,
   async (job) => {
@@ -113,12 +111,9 @@ const generationWorker = new Worker(
       return { skipped: true, reason: "Record not found in database" };
     }
 
-    // Check if job is already completed or cancelled before processing
-    if (dbJob.status === "COMPLETED") {
-      console.log(
-        `[GenerationWorker] Job ${generationJobId} is already COMPLETED. Skipping duplicate execution.`
-      );
-      return { skipped: true, reason: "Already completed" };
+    // A late queue delivery can arrive after the database job has ended.
+    if (["COMPLETED", "FAILED"].includes(dbJob.status)) {
+      return { skipped: true, reason: `Already ${dbJob.status.toLowerCase()}` };
     }
 
     if (dbJob.cancelRequestedAt || dbJob.status === "CANCELLED") {
@@ -210,8 +205,11 @@ const generationWorker = new Worker(
         }
       };
 
+      const creatorMetadata = dbJob.requestJson?.metadata;
+      const isCreatorJob = creatorMetadata?.creatorVideoId || creatorMetadata?.creatorLiveCaptureId;
+      const savedClips = isCreatorJob && dbJob.resultJson?.creatorClipsRendered && dbJob.resultJson.clips;
       let payload = dbJob.requestJson;
-      if (payload?.metadata?.creatorLiveCaptureId || payload?.metadata?.creatorTestMode) {
+      if (!savedClips && (creatorMetadata?.creatorLiveCaptureId || creatorMetadata?.creatorTestMode)) {
         payload = await prepareLiveCapture({ payload, sourceDir: getJobWorkspace(generationJobId).sourceDir, isCancelled, onProgress, testMode: payload.metadata.creatorTestMode === true });
         capturedSource = payload.inputPath;
         const duration = await probeVideoDuration(capturedSource);
@@ -219,17 +217,16 @@ const generationWorker = new Worker(
         payload.videoDurationSec = duration;
         payload.metadata.duration = duration;
       }
-      const result = await runSmartGeneration({
-        generationJobId,
-        userId: dbJob.userId,
-        payload,
-        onProgress,
-        onClipGenerated,
-        isCancelled,
-      });
-
-      const creatorMetadata = dbJob.requestJson?.metadata;
-      const isCreatorJob = creatorMetadata?.creatorVideoId || creatorMetadata?.creatorLiveCaptureId;
+      const result = savedClips?.length
+        ? { success: true, clips: savedClips, suggestions: dbJob.suggestionsJson }
+        : await runSmartGeneration({
+          generationJobId,
+          userId: dbJob.userId,
+          payload,
+          onProgress,
+          onClipGenerated,
+          isCancelled,
+        });
 
       // Creator uploads can be retried from the monitor when a source is unavailable.
       if (result.needsUpload && (!result.clips || result.clips.length === 0)) {
@@ -258,20 +255,29 @@ const generationWorker = new Worker(
       if (isCreatorJob && !result.clips?.length) {
         throw new Error(result.message || "No clips could be generated from this creator upload.");
       }
+      const resultJson = { clips: result.clips || [] };
       if (isCreatorJob) {
+        resultJson.creatorCaptionPreset = creatorMetadata.creatorCaptionPreset || "random";
+        resultJson.creatorClipsRendered = true;
+        const checkpoint = () => prisma.generationJob.update({
+          where: { id: generationJobId },
+          data: { resultJson, suggestionsJson: result.suggestions || [] },
+        });
+        await checkpoint();
         await onProgress(99, "Adding captions to creator clips…");
         for (const [index, clip] of result.clips.entries()) {
           if (await isCancelled()) throw new Error("Job cancelled by user");
           try {
             result.clips[index] = await captionCreatorClip(clip, {
               userId: dbJob.userId, jobId: generationJobId, index,
-              preference: creatorMetadata.creatorCaptionPreset || "random",
+              preference: resultJson.creatorCaptionPreset,
             });
           } catch (error) {
             clip.captionError = "Captions could not be added. Choose a caption preset on this upload to retry.";
             console.warn(`[GenerationWorker][${generationJobId}] Creator caption failed:`, error.message);
             await recordActivity(creatorMetadata.creatorChannelId, `${generationJobId}:caption:${index}`, "Captions need attention", clip.captionError).catch(() => {});
           }
+          await checkpoint();
         }
       }
       // 5. Success: persist results to database
@@ -286,7 +292,7 @@ const generationWorker = new Worker(
           progress: 100,
           stage: "Completed",
           suggestionsJson: result.suggestions || [],
-          resultJson: { clips: result.clips || [], ...(isCreatorJob ? { creatorCaptionPreset: creatorMetadata.creatorCaptionPreset || "random" } : {}) },
+          resultJson,
           completedAt: new Date(),
           errorMessage: null,
         },
@@ -361,6 +367,8 @@ const generationWorker = new Worker(
     lockDuration: 120000,
     connection: workerConnection,
     concurrency,
+    maxStalledCount: 4,
+    autorun: false,
   }
 );
 
@@ -372,6 +380,18 @@ generationWorker.on("failed", (job, err) => {
   console.error(
     `[GenerationWorker] Job ${job?.id} failed: ${err.message}`
   );
+  // BullMQ can exhaust stalled attempts before invoking the processor again.
+  if (job?.data?.generationJobId && job.deferredFailure) {
+    prisma.generationJob.updateMany({
+      where: { id: job.data.generationJobId, completedAt: null, cancelRequestedAt: null },
+      data: {
+        status: "FAILED",
+        stage: "Generation interrupted",
+        errorMessage: "Server restarts interrupted this batch. Any saved clips are still available.",
+        completedAt: new Date(),
+      },
+    }).catch(error => console.warn("[GenerationWorker] Could not save stalled job status:", error.message));
+  }
 });
 
 generationWorker.on("error", (err) => {
@@ -425,5 +445,10 @@ const gracefulShutdown = async (signal) => {
 
 process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+
+initWorker().then(() => generationWorker.run()).catch(error => {
+  console.error("[GenerationWorker] Failed to start queue processing:", error.message);
+  process.exit(1);
+});
 
 module.exports = generationWorker;
