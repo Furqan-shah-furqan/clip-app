@@ -54,8 +54,8 @@ async function reconcileInterruptedJobs() {
         if (existingBullJob) {
           const state = await existingBullJob.getState();
 
-          // If job is already waiting or delayed in BullMQ, it's healthy and queued
-          if (state === "waiting" || state === "delayed") {
+          // Let BullMQ recover an active job after its lock expires.
+          if (["waiting", "delayed", "active", "prioritized", "waiting-children"].includes(state)) {
             console.log(
               `[GenerationRecovery] Job ${job.id} is already in BullMQ queue (state: ${state}). Preserving.`
             );
@@ -63,7 +63,6 @@ async function reconcileInterruptedJobs() {
             continue;
           }
 
-          // If active, it belonged to a previous dead process. Remove stale BullMQ lock.
           console.log(
             `[GenerationRecovery] Job ${job.id} in stale state "${state}". Removing old BullMQ job.`
           );
@@ -74,13 +73,14 @@ async function reconcileInterruptedJobs() {
               `[GenerationRecovery] Could not remove stale BullMQ job ${bullJobId}:`,
               rmErr.message
             );
+            continue;
           }
         }
 
-        const currentAttempts = Number(job.attemptCount || 0) + 1;
+        const currentAttempts = Number(job.attemptCount || 0);
 
-        // Bounded retry: if a job failed/restarted more than 5 times, fail it safely
-        if (currentAttempts > 5) {
+        // Count actual worker starts, including attempts before a restart.
+        if (currentAttempts >= 5) {
           console.warn(
             `[GenerationRecovery] Job ${job.id} exceeded max restart attempts (${currentAttempts}). Marking FAILED.`
           );
@@ -90,7 +90,7 @@ async function reconcileInterruptedJobs() {
               status: "FAILED",
               stage: "Generation failed after multiple server restarts",
               errorMessage:
-                "Job was interrupted repeatedly by server restarts and could not complete.",
+                "Server restarts interrupted this batch. Any saved clips are still available.",
               completedAt: new Date(),
             },
           });
@@ -109,7 +109,6 @@ async function reconcileInterruptedJobs() {
             status: "QUEUED",
             stage: "Recovering interrupted generation...",
             progress: 5,
-            attemptCount: currentAttempts,
           },
         });
 

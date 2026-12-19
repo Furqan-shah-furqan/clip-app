@@ -567,7 +567,7 @@ function buildDrawtextFilters(segments, style = {}) {
   });
 }
 
-async function burnSubtitles({ inputPath, segments, style }) {
+async function burnSubtitles({ inputPath, segments, style, creatorExport = false }) {
   if (!segments?.length) throw new Error('No segments');
   ensureDir(exportsDir);
 
@@ -578,7 +578,9 @@ async function burnSubtitles({ inputPath, segments, style }) {
   const maskPath = path.join(exportsDir, `mask_${id}.mkv`);
   const assFilter = `ass='${escapeFilterPath(assPath)}':fontsdir='${escapeFilterPath(captionFontsDir)}'`;
   const ffmpegBin = process.env.FFMPEG_PATH || (fs.existsSync(localBinFfmpeg) ? localBinFfmpeg : 'ffmpeg');
-  const args = ['-v', 'error', '-y', '-i', inputPath];
+  const args = ['-v', 'error', '-y'];
+  if (creatorExport) args.push('-threads', '1');
+  args.push('-i', inputPath);
   const behindPerson = style?.behindPerson === true;
 
   try {
@@ -603,15 +605,21 @@ async function burnSubtitles({ inputPath, segments, style }) {
       ];
       args.push('-i', maskPath, '-filter_complex_threads', '1', '-filter_complex', filters.join(';'), '-map', '[v]', '-map', '0:a?');
     } else {
-      args.push('-vf', assFilter);
+      // Reduce the frame size before drawing captions on the shared Render CPU.
+      if (creatorExport) args.push('-filter_threads', '1');
+      const filter = creatorExport ? `fps=30,scale=w='min(720,iw)':h=-2,${assFilter}` : assFilter;
+      args.push('-vf', filter);
     }
-    args.push('-c:v', 'libx264', '-preset', 'veryfast', '-threads', '2', '-crf', '18',
-      '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', outputPath);
+    args.push('-c:v', 'libx264', '-preset', creatorExport ? 'ultrafast' : 'veryfast',
+      '-threads', creatorExport ? '1' : '2', '-crf', creatorExport ? '22' : '18');
+    if (creatorExport) args.push('-maxrate', '4M', '-bufsize', '8M');
+    args.push('-pix_fmt', 'yuv420p', '-c:a', 'aac', '-movflags', '+faststart', outputPath);
     await promisify(execFile)(ffmpegBin, args, { timeout: 5 * 60 * 1000, windowsHide: true });
     return { fileName, outputPath };
   } catch (error) {
     await fs.promises.rm(outputPath, { force: true });
     if (error.stderr) throw new Error(`FFmpeg burn failed: ${error.stderr.slice(-600)}`);
+    if (error.killed) throw new Error("Caption export exceeded the five-minute render limit.");
     throw error;
   } finally {
     await Promise.all([assPath, maskPath].map(file => fs.promises.rm(file, { force: true })));

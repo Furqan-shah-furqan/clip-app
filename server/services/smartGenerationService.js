@@ -745,12 +745,13 @@ async function runSmartGeneration({
           jobId: generationJobId,
         });
 
+        let clipTranscript = [];
         if (suggestion.reason === "time-based fallback" && titleTranscriptionMs > 0) {
           const started = Date.now();
-          const segments = await getLocalSmartTranscript(result.outputPath, started + titleTranscriptionMs).catch(() => []);
+          clipTranscript = await getLocalSmartTranscript(result.outputPath, started + titleTranscriptionMs).catch(() => []);
           titleTranscriptionMs -= Date.now() - started;
           if (await isCancelled()) throw new Error("Job cancelled by user");
-          const title = getClipTitleFromText(segments.map((segment) => segment.text).join(" "));
+          const title = getClipTitleFromText(clipTranscript.map((segment) => segment.text).join(" "));
           if (title) suggestion.title = title;
         }
 
@@ -786,7 +787,7 @@ async function runSmartGeneration({
                       }))
                   : undefined,
               }))
-          : [];
+          : clipTranscript;
 
         const clipPayload = buildSmartGeneratedClipPayload(result, suggestion, normalizedSourceType, {
           storageUrl,

@@ -52,7 +52,7 @@ test('new upload automatically creates one owned job and repeat delivery creates
   const m=monitor();m.channel.autoPostSettings={captionPreset:'bold-cut',autoFacecam:true};
   await m.api.enqueueUpload(m.channel,m.entry);await m.api.enqueueUpload(m.channel,m.entry);
   assert.equal(m.jobs.size,1);assert.equal(m.videos.size,1);assert.equal(m.queued.length,1);
-  const job=[...m.jobs.values()][0];assert.equal(job.userId,'owner');assert.equal(job.requestJson.maxClips,3);assert.equal(job.requestJson.videoDurationSec,120);
+  const job=[...m.jobs.values()][0];assert.equal(job.userId,'owner');assert.equal(job.requestJson.maxClips,8);assert.equal(job.requestJson.videoDurationSec,120);
   assert.equal(job.requestJson.metadata.creatorCaptionPreset,'bold-cut');
   assert.equal(job.requestJson.metadata.creatorAutoFacecam,true);
 });

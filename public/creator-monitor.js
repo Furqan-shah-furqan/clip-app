@@ -176,6 +176,7 @@
   };
   const jobLabel = video => {
     const state = video.generationJob?.status || video.status;
+    if (video.generationJob?.clips?.length && ["FAILED", "CANCELLED"].includes(state)) return "Clips available · Batch incomplete";
     if (video.generationJob?.accessBlocked) return video.isLiveCapture ? "Capture blocked" : "Source unavailable";
     if (video.isLiveCapture && !["COMPLETED", "FAILED", "CANCELLED"].includes(state)) {
       if (video.generationJob?.stage?.startsWith("Recording a ")) return "Recording live section";
@@ -192,7 +193,7 @@
     const capture = channel.videos.find(video => video.isLiveCapture && video.videoId === channel.liveVideoId);
     if (!capture) return ["live", "Live detected"];
     if (capture.generationJob?.accessBlocked) return ["blocked", "Live detected · Capture blocked"];
-    if (capture.generationJob?.status === "FAILED") return ["blocked", "Live detected · Capture failed"];
+    if (capture.generationJob?.status === "FAILED" && !capture.generationJob.clips?.length) return ["blocked", "Live detected · Capture failed"];
     const label = jobLabel(capture);
     return ["live", `Live detected · ${label === "Queued" ? "Capture queued" : label}`];
   };
@@ -206,6 +207,7 @@
     left.append(link, make("p", "creator-upload-meta", `${video.isLiveCapture ? "Live section" : "Uploaded"} ${dateLabel(video.publishedAt)}`));
     const right = make("div", "creator-upload-actions");
     const state = video.generationJob?.status || video.status;
+    const clips = video.generationJob?.clips || [];
     const stateLabel = make("span", "creator-upload-status", jobLabel(video));
     stateLabel.dataset.status = state;
     right.append(stateLabel);
@@ -225,20 +227,21 @@
         : "YouTube blocked the live feed from this server. ClipFlow can try the replay when it becomes available.";
     }
     if (message) left.append(make("p", "creator-upload-error", message));
-    const clips = video.generationJob?.clips || [];
     if (clips.length) {
       row.classList.add("creator-upload-with-clips");
-      if (state === "COMPLETED" && !video.isLiveCapture) {
-        const captions = make("form", "creator-caption-form");
-        captions.dataset.captionChannel = video.creatorChannelId;
-        captions.dataset.captionVideo = video.id;
-        const apply = make("button", "creator-action", "Apply to all clips");
-        apply.type = "submit";
-        captions.append(selectField("preset", "Caption preset", captionOptions, video.generationJob.captionPreset || "random"), apply);
-        left.append(captions);
-      }
-      if (clips.some(clip => clip.captionError)) {
-        left.append(make("p", "creator-upload-error", "Some clips could not be captioned and were held from auto-posting."));
+      const captions = make("form", "creator-caption-form");
+      captions.dataset.captionChannel = video.creatorChannelId;
+      captions.dataset.captionVideo = video.id;
+      const apply = make("button", "creator-action", "Apply to all clips");
+      apply.type = "submit";
+      const preset = selectField("preset", "Caption preset", captionOptions, video.generationJob.captionPreset || "random");
+      const select = preset.querySelector("select");
+      select.setAttribute("aria-label", "Caption preset");
+      apply.disabled = select.disabled = !["COMPLETED", "FAILED", "CANCELLED"].includes(state);
+      captions.append(preset, apply);
+      left.append(captions);
+      if (clips.some(clip => clip.captionError) || (!apply.disabled && clips.some(clip => !clip.captionPreset))) {
+        left.append(make("p", "creator-upload-error", "Some clips still need captions."));
       }
       const output = make("div", "creator-generated-clips");
       output.setAttribute("aria-label", "Generated clips");
@@ -572,15 +575,19 @@
         const job = await request(`${base}/videos/${encodeURIComponent(captionForm.dataset.captionVideo)}/captions`, {
           method: 'POST', body: JSON.stringify({ preset: captionForm.elements.preset.value }),
         });
-        for (;;) {
+        let result;
+        do {
           await new Promise(resolve => setTimeout(resolve, 3000));
-          const result = await request(`${base}/caption-jobs/${encodeURIComponent(job.id)}`);
+          result = await request(`${base}/caption-jobs/${encodeURIComponent(job.id)}`);
           if (result.status === 'failed') throw new Error(result.error);
-          if (result.status === 'completed') break;
-        }
-        status.classList.remove('is-error');
+        } while (result.status !== 'completed');
         await load();
-        status.textContent = 'Caption preset applied. Posts still waiting to upload use the new clips.';
+        if (result.failed) {
+          showError(`Captioned ${result.captioned} of ${result.captioned + result.failed} clips. Check that the remaining clips have speech, then retry.`);
+        } else {
+          status.classList.remove('is-error');
+          status.textContent = 'Caption preset applied.';
+        }
       } catch (error) {
         showError(error.message);
       } finally {
